@@ -1,17 +1,112 @@
+import 'dart:convert';
+
+class _JsonParse {
+  static int toInt(dynamic value, {int fallback = 0}) {
+    if (value is int) return value;
+    if (value is num) {
+      return value.isFinite ? value.round() : fallback;
+    }
+    if (value is String) {
+      final parsedInt = int.tryParse(value.trim());
+      if (parsedInt != null) return parsedInt;
+      final parsedDouble = double.tryParse(value.trim());
+      if (parsedDouble != null && parsedDouble.isFinite) {
+        return parsedDouble.round();
+      }
+    }
+    return fallback;
+  }
+
+  static double toDouble(dynamic value, {double fallback = 0.0}) {
+    if (value is num) {
+      final result = value.toDouble();
+      return result.isFinite ? result : fallback;
+    }
+    if (value is String) {
+      final parsed = double.tryParse(value.trim());
+      if (parsed != null && parsed.isFinite) return parsed;
+    }
+    return fallback;
+  }
+
+  static bool toBool(dynamic value, {bool fallback = false}) {
+    if (value is bool) return value;
+    if (value is num) return value != 0;
+    if (value is String) {
+      final normalized = value.trim().toLowerCase();
+      if (normalized == 'true' || normalized == '1') return true;
+      if (normalized == 'false' || normalized == '0') return false;
+    }
+    return fallback;
+  }
+
+  static String toStringValue(dynamic value, {String fallback = ''}) {
+    if (value == null) return fallback;
+    final text = value.toString().trim();
+    return text.isEmpty ? fallback : text;
+  }
+
+  static List<String> toStringList(dynamic value) {
+    if (value is! List) return const [];
+    return List<String>.unmodifiable(
+      value
+          .where((item) => item != null)
+          .map((item) => item.toString().trim())
+          .where((item) => item.isNotEmpty),
+    );
+  }
+}
+
 class SmartRestockResponse {
   final List<InventoryPrediction> predictions;
   final List<AssociationRule> associationRules;
 
-  SmartRestockResponse({required this.predictions, required this.associationRules});
+  const SmartRestockResponse({
+    required this.predictions,
+    required this.associationRules,
+  });
 
   factory SmartRestockResponse.fromJson(Map<String, dynamic> json) {
-    var predList = json['predictions'] as List? ?? [];
-    var ruleList = json['association_rules'] as List? ?? [];
+    final dynamic rawPredictions = json['predictions'];
+    final dynamic rawRules = json['association_rules'];
 
-    List<InventoryPrediction> predictions = predList.map((i) => InventoryPrediction.fromJson(i)).toList();
-    List<AssociationRule> rules = ruleList.map((i) => AssociationRule.fromJson(i)).toList();
+    final List<InventoryPrediction> predictions = rawPredictions is List
+        ? List<InventoryPrediction>.unmodifiable(
+      rawPredictions
+          .whereType()
+          .map(
+            (item) => InventoryPrediction.fromJson(
+          Map<String, dynamic>.from(item),
+        ),
+      ),
+    )
+        : const [];
 
-    return SmartRestockResponse(predictions: predictions, associationRules: rules);
+    final List<AssociationRule> rules = rawRules is List
+        ? List<AssociationRule>.unmodifiable(
+      rawRules
+          .whereType()
+          .map(
+            (item) => AssociationRule.fromJson(
+          Map<String, dynamic>.from(item),
+        ),
+      ),
+    )
+        : const [];
+
+    return SmartRestockResponse(
+      predictions: predictions,
+      associationRules: rules,
+    );
+  }
+
+  /// Safe entry point for decoding raw response strings (compatible with `compute()`).
+  static SmartRestockResponse parseFromJsonString(String rawJson) {
+    final dynamic decoded = jsonDecode(rawJson);
+    if (decoded is! Map) {
+      throw const FormatException('Expected a JSON object for SmartRestockResponse.');
+    }
+    return SmartRestockResponse.fromJson(Map<String, dynamic>.from(decoded));
   }
 }
 
@@ -26,7 +121,7 @@ class InventoryPrediction {
   final int recommendedOrderQty;
   final String status;
 
-  InventoryPrediction({
+  const InventoryPrediction({
     required this.productId,
     required this.productName,
     required this.currentStock,
@@ -40,15 +135,15 @@ class InventoryPrediction {
 
   factory InventoryPrediction.fromJson(Map<String, dynamic> json) {
     return InventoryPrediction(
-      productId: json['product_id'] ?? 0,
-      productName: json['product_name'] ?? '',
-      currentStock: json['current_stock'] ?? 0,
-      dailyVelocity: (json['daily_velocity'] as num?)?.toDouble() ?? 0.0,
-      daysRemaining: json['days_remaining'] ?? 999,
-      reorderPoint: json['reorder_point'] ?? 0,
-      needsReorder: json['needs_reorder'] ?? false,
-      recommendedOrderQty: json['recommended_order_qty'] ?? 0,
-      status: json['status'] ?? 'Optimal',
+      productId: _JsonParse.toInt(json['product_id']),
+      productName: _JsonParse.toStringValue(json['product_name']),
+      currentStock: _JsonParse.toInt(json['current_stock']),
+      dailyVelocity: _JsonParse.toDouble(json['daily_velocity']),
+      daysRemaining: _JsonParse.toInt(json['days_remaining'], fallback: 999),
+      reorderPoint: _JsonParse.toInt(json['reorder_point']),
+      needsReorder: _JsonParse.toBool(json['needs_reorder']),
+      recommendedOrderQty: _JsonParse.toInt(json['recommended_order_qty']),
+      status: _JsonParse.toStringValue(json['status'], fallback: 'Optimal'),
     );
   }
 }
@@ -60,7 +155,7 @@ class AssociationRule {
   final double confidence;
   final double lift;
 
-  AssociationRule({
+  const AssociationRule({
     required this.antecedents,
     required this.consequents,
     required this.support,
@@ -70,11 +165,11 @@ class AssociationRule {
 
   factory AssociationRule.fromJson(Map<String, dynamic> json) {
     return AssociationRule(
-      antecedents: List<String>.from(json['antecedents'] ?? []),
-      consequents: List<String>.from(json['consequents'] ?? []),
-      support: (json['support'] as num?)?.toDouble() ?? 0.0,
-      confidence: (json['confidence'] as num?)?.toDouble() ?? 0.0,
-      lift: (json['lift'] as num?)?.toDouble() ?? 0.0,
+      antecedents: _JsonParse.toStringList(json['antecedents']),
+      consequents: _JsonParse.toStringList(json['consequents']),
+      support: _JsonParse.toDouble(json['support']),
+      confidence: _JsonParse.toDouble(json['confidence']),
+      lift: _JsonParse.toDouble(json['lift']),
     );
   }
 }

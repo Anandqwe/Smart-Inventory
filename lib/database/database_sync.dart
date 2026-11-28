@@ -1,49 +1,125 @@
+import 'dart:async';
 import 'dart:io';
-import 'package:path/path.dart';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart' as sqflite;
+import 'database_helper.dart';
 
 class DatabaseSyncService {
-  // Python backend URL
-  static const String backendUrl = String.fromEnvironment('BACKEND_URL');
+  static const String _dbFileName = 'business.db';
+  static const Duration _defaultTimeout = Duration(seconds: 60);
 
-  /// Retrieves the absolute file path of SQLite database
+  // Python backend URL injected via --dart-define=BACKEND_URL=...
+  static const String backendUrl = String.fromEnvironment(
+    'BACKEND_URL',
+    defaultValue: '',
+  );
+
+  static bool _isUploading = false;
+
+  /// Retrieves the absolute file path of the SQLite database.
   static Future<String> getDatabasePath() async {
-    String databasesPath = await sqflite.getDatabasesPath();
-    String path = join(databasesPath, 'business.db');
-    return path;
+    final String databasesPath = await sqflite.getDatabasesPath();
+    return join(databasesPath, _dbFileName);
   }
 
-  /// Uploads the local SQLite database file to Python backend for stock predictions
-  static Future<String?> uploadDatabaseToPython() async {
-    try {
-      // 1. Get the dynamic path on the device
-      String dbPath = await getDatabasePath();
+  /// Uploads a consistent snapshot of the local SQLite database to the Python backend.
+  static Future<String?> uploadDatabaseToPython({
+    String? authToken,
+    Duration timeout = _defaultTimeout,
+  }) async {
+    if (_isUploading) return null;
+    _isUploading = true;
 
-      // 2. Verify the file actually exists before uploading
-      File dbFile = File(dbPath);
+    File? tempUploadFile;
+
+    try {
+      // 1. Validate backend URL
+      final Uri? uri = Uri.tryParse(backendUrl.trim());
+      if (uri == null || !uri.hasScheme || !uri.hasAuthority) {
+        if (kDebugMode) {
+          debugPrint('DatabaseSyncService: Invalid or missing BACKEND_URL.');
+        }
+        return null;
+      }
+
+      if (!kDebugMode && uri.scheme != 'https') {
+        if (kDebugMode) {
+          debugPrint('DatabaseSyncService: Non-HTTPS BACKEND_URL blocked in release.');
+        }
+        return null;
+      }
+
+      // 2. Verify database exists
+      final String dbPath = await getDatabasePath();
+      final File dbFile = File(dbPath);
       if (!await dbFile.exists()) {
         return null;
       }
 
-      var request = http.MultipartRequest(
-        'POST',
-        Uri.parse(backendUrl),
+      // 3. Flush WAL into business.db and copy to a temp snapshot before uploading
+      await DBProvider.closeDatabase();
+      final String tempPath = join(
+        Directory.systemTemp.path,
+        'upload_${DateTime.now().millisecondsSinceEpoch}_$_dbFileName',
+      );
+      tempUploadFile = await dbFile.copy(tempPath);
+
+      // 4. Build multipart request
+      final request = http.MultipartRequest('POST', uri);
+      if (authToken != null && authToken.isNotEmpty) {
+        request.headers[HttpHeaders.authorizationHeader] = 'Bearer $authToken';
+      }
+
+      request.files.add(
+        await http.MultipartFile.fromPath(
+          'file',
+          tempUploadFile.path,
+          filename: _dbFileName,
+        ),
       );
 
-      // 3. Attach the local SQLite file using the verified path
-      request.files.add(await http.MultipartFile.fromPath('file', dbPath));
+      // 5. Send with timeout
+      final streamedResponse = await request.send().timeout(timeout);
+      final response = await http.Response.fromStream(
+        streamedResponse,
+      ).timeout(timeout);
 
-      var streamedResponse = await request.send();
-      var response = await http.Response.fromStream(streamedResponse);
-
-      if (response.statusCode == 200) {
-        return response.body; // Returns the JSON prediction response body
-      } else {
-        return null;
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return response.body;
       }
-    } catch (e) {
+
+      if (kDebugMode) {
+        debugPrint(
+          'DatabaseSyncService: Upload failed with HTTP ${response.statusCode}.',
+        );
+      }
       return null;
+    } on TimeoutException {
+      if (kDebugMode) {
+        debugPrint('DatabaseSyncService: Upload timed out.');
+      }
+      return null;
+    } on SocketException catch (e) {
+      if (kDebugMode) {
+        debugPrint('DatabaseSyncService: Network error: $e');
+      }
+      return null;
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('DatabaseSyncService: Unexpected error: $e');
+      }
+      return null;
+    } finally {
+      _isUploading = false;
+      if (tempUploadFile != null) {
+        try {
+          if (await tempUploadFile.exists()) {
+            await tempUploadFile.delete();
+          }
+        } catch (_) {}
+      }
     }
   }
 }

@@ -1,44 +1,91 @@
 // --- DATABASE HELPER ---
 import 'dart:convert';
+import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
-import 'package:material_ui/material_ui.dart';
 
 abstract class RefreshableState<T extends StatefulWidget> extends State<T> {
   void refreshData();
 }
+
 class DBProvider {
   static final DBProvider db = DBProvider._();
   DBProvider._();
 
+  static const String _dbName = 'business.db';
+  static const int _dbVersion = 2;
+
   static Database? _database;
-  Future<Database> get database async => _database ??= await initDB();
+  static Future<Database>? _initFuture;
+
+  Future<Database> get database async {
+    if (_database != null && _database!.isOpen) {
+      return _database!;
+    }
+    _initFuture ??= initDB();
+    try {
+      _database = await _initFuture!;
+      return _database!;
+    } catch (e) {
+      _initFuture = null;
+      rethrow;
+    }
+  }
 
   Future<Database> initDB() async {
-    String path = join(await getDatabasesPath(), 'business.db');
-    return await openDatabase(
+    final String path = join(await getDatabasesPath(), _dbName);
+    return openDatabase(
       path,
-      version: 2,
+      version: _dbVersion,
       onCreate: (db, version) async {
+        await db.execute('''
+          CREATE TABLE products(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            price REAL NOT NULL CHECK (price >= 0),
+            cost REAL NOT NULL CHECK (cost >= 0),
+            stock INTEGER NOT NULL CHECK (stock >= 0)
+          )
+        ''');
+        await db.execute('''
+          CREATE TABLE sales(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            total REAL NOT NULL,
+            date TEXT NOT NULL,
+            items TEXT NOT NULL
+          )
+        ''');
         await db.execute(
-          'CREATE TABLE products(id INTEGER PRIMARY KEY, name TEXT, price REAL, cost REAL, stock INTEGER CHECK (stock >= 0))', // Added CHECK
+          'CREATE INDEX idx_sales_date ON sales(date)',
         );
-        await db.execute(
-          'CREATE TABLE sales(id INTEGER PRIMARY KEY, total REAL, date TEXT, items TEXT)',
-        );
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await db.execute(
+            'CREATE INDEX IF NOT EXISTS idx_sales_date ON sales(date)',
+          );
+        }
       },
     );
   }
 
-  Future<void> addProduct(
+  Future<int> addProduct(
       String name,
       double price,
       double cost,
       int stock,
       ) async {
+    final String trimmedName = name.trim();
+    if (trimmedName.isEmpty) {
+      throw ArgumentError('Product name cannot be empty.');
+    }
+    if (price < 0 || cost < 0 || stock < 0) {
+      throw ArgumentError('Price, cost, and stock must be non-negative.');
+    }
+
     final dbClient = await database;
-    await dbClient.insert('products', {
-      'name': name,
+    return dbClient.insert('products', {
+      'name': trimmedName,
       'price': price,
       'cost': cost,
       'stock': stock,
@@ -47,91 +94,152 @@ class DBProvider {
 
   Future<List<Map<String, dynamic>>> getProducts() async {
     final dbClient = await database;
-    return await dbClient.query('products');
+    return dbClient.query('products', orderBy: 'id DESC');
   }
 
   Future<void> completeSale(List<Map<String, dynamic>> cartItems) async {
-    final dbClient = await database;
-    double total = cartItems.fold(
-      0,
-          (sum, item) => sum + (item['price'] * item['qty']),
-    );
-    String itemsJson = jsonEncode(cartItems);
+  if (cartItems.isEmpty) {
+  throw ArgumentError('Cannot complete a sale with an empty cart.');
+  }
 
-    await dbClient.transaction((txn) async {
-      // 1. Insert the Sale Record
-      await txn.insert('sales', {
-        'total': total,
-        'date': DateTime.now().toString(),
-        'items': itemsJson,
-      });
+  final dbClient = await database;
+  final double total = cartItems.fold<double>(
+  0.0,
+  (sum, item) {
+  final double price = (item['price'] as num).toDouble();
+  final int qty = (item['qty'] as num).toInt();
+  if (qty <= 0) {
+  throw ArgumentError('Item quantity must be greater than zero.');
+  }
+  return sum + (price * qty);
+  },
+  );
 
-      // 2. Update Stock for each item
-      for (var item in cartItems) {
-        await txn.rawUpdate(
-          'UPDATE products SET stock = stock - ? WHERE id = ?',
-          [item['qty'], item['id']],
-        );
-      }
-    });
+  final String itemsJson = jsonEncode(cartItems);
+
+  await dbClient.transaction((txn) async {
+  // 1. Deduct stock atomically and verify sufficient stock exists
+  for (final item in cartItems) {
+  final int id = (item['id'] as num).toInt();
+  final int qty = (item['qty'] as num).toInt();
+
+  final int updatedRows = await txn.rawUpdate(
+  'UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?',
+  [qty, id, qty],
+  );
+
+  if (updatedRows == 0) {
+  throw StateError(
+  'Insufficient stock or product not found for item ID $id.',
+  );
+  }
+  }
+
+  // 2. Insert the Sale Record only after all stock deductions succeed
+  await txn.insert('sales', {
+  'total': total,
+  'date': DateTime.now().toIso8601String(),
+  'items': itemsJson,
+  });
+  });
   }
 
   Future<List<Map<String, dynamic>>> getSales({String? year}) async {
-    final dbClient = await database;
-    if (year != null) {
-      return await dbClient.query(
-        'sales',
-        where: "strftime('%Y', date) = ?",
-        whereArgs: [year],
-        orderBy: 'id DESC',
-      );
-    }
-    return await dbClient.query('sales', orderBy: 'id DESC');
+  final dbClient = await database;
+  if (year != null && year.isNotEmpty) {
+  final int? parsedYear = int.tryParse(year);
+  if (parsedYear != null) {
+  final String startDate = '$parsedYear-01-01';
+  final String endDate = '${parsedYear + 1}-01-01';
+  return dbClient.query(
+  'sales',
+  where: 'date >= ? AND date < ?',
+  whereArgs: [startDate, endDate],
+  orderBy: 'id DESC',
+  );
+  }
+  return dbClient.query(
+  'sales',
+  where: "strftime('%Y', date) = ?",
+  whereArgs: [year],
+  orderBy: 'id DESC',
+  );
+  }
+  return dbClient.query('sales', orderBy: 'id DESC');
   }
 
-  Future<void> updateProduct(
-      int id,
-      String name,
-      double price,
-      double cost,
-      int stock,
-      ) async {
-    final dbClient = await database;
-    await dbClient.update(
-      'products',
-      {'name': name, 'price': price, 'cost': cost, 'stock': stock},
-      where: 'id = ?',
-      whereArgs: [id],
-    );
+  Future<int> updateProduct(
+  int id,
+  String name,
+  double price,
+  double cost,
+  int stock,
+  ) async {
+  final String trimmedName = name.trim();
+  if (trimmedName.isEmpty) {
+  throw ArgumentError('Product name cannot be empty.');
+  }
+  if (price < 0 || cost < 0 || stock < 0) {
+  throw ArgumentError('Price, cost, and stock must be non-negative.');
   }
 
-  Future<void> deleteProduct(int id) async {
-    final dbClient = await database;
-    await dbClient.delete('products', where: 'id = ?', whereArgs: [id]);
+  final dbClient = await database;
+  return dbClient.update(
+  'products',
+  {
+  'name': trimmedName,
+  'price': price,
+  'cost': cost,
+  'stock': stock,
+  },
+  where: 'id = ?',
+  whereArgs: [id],
+  );
+  }
+
+  Future<int> deleteProduct(int id) async {
+  final dbClient = await database;
+  return dbClient.delete('products', where: 'id = ?', whereArgs: [id]);
   }
 
   Future<void> returnSale(Map<String, dynamic> sale) async {
-    final dbClient = await database;
-
-    // 1. Decode the items to know what to restock
-    List<dynamic> items = jsonDecode(sale['items']);
-
-    // 2. Start a transaction to ensure both stock and sale update correctly
-    await dbClient.transaction((txn) async {
-      for (var item in items) {
-        await txn.rawUpdate(
-          'UPDATE products SET stock = stock + ? WHERE id = ?',
-          [item['qty'], item['id']],
-        );
-      }
-      // 3. Delete the sale record (or you could add a 'status' column instead)
-      await txn.delete('sales', where: 'id = ?', whereArgs: [sale['id']]);
-    });
+  final dynamic saleId = sale['id'];
+  final dynamic rawItems = sale['items'];
+  if (saleId == null || rawItems is! String || rawItems.isEmpty) {
+  throw ArgumentError('Invalid sale record for return.');
   }
+
+  final dynamic decoded = jsonDecode(rawItems);
+  if (decoded is! List) {
+  throw const FormatException('Sale items payload is not a valid list.');
+  }
+
+  final dbClient = await database;
+
+  await dbClient.transaction((txn) async {
+  for (final item in decoded) {
+  if (item is Map) {
+  final int? id = (item['id'] as num?)?.toInt();
+  final int? qty = (item['qty'] as num?)?.toInt();
+  if (id != null && qty != null && qty > 0) {
+  await txn.rawUpdate(
+  'UPDATE products SET stock = stock + ? WHERE id = ?',
+  [qty, id],
+  );
+  }
+  }
+  }
+
+  await txn.delete('sales', where: 'id = ?', whereArgs: [saleId]);
+  });
+  }
+
   static Future<void> closeDatabase() async {
-    if (_database != null) {
-      await _database!.close();
-      _database = null; // Clear the reference so it re-initializes next time
-    }
+  final dbInstance = _database;
+  _database = null;
+  _initFuture = null;
+  if (dbInstance != null && dbInstance.isOpen) {
+  await dbInstance.close();
+  }
   }
 }

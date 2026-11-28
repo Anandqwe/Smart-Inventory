@@ -1,12 +1,13 @@
+import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:fl_chart/fl_chart.dart';
 import 'package:sizer/sizer.dart';
 import 'package:smart_inventory/main.dart';
 import 'package:smart_inventory/services/filters.dart';
 
 class RevenueGraph extends StatefulWidget {
   final List<Map<String, dynamic>> sales;
+
   const RevenueGraph({super.key, required this.sales});
 
   @override
@@ -14,43 +15,101 @@ class RevenueGraph extends StatefulWidget {
 }
 
 class _RevenueGraphState extends State<RevenueGraph> {
+  static final DateFormat _timeFormat = DateFormat('hh:mm a');
+  static final DateFormat _dayMonthFormat = DateFormat('dd MMM');
+
   GraphFilter _selectedFilter = GraphFilter.today;
   DateTimeRange? _customRange;
 
-  /// Filters the raw sales list based on the selected dropdown filter / calendar range
-  List<Map<String, dynamic>> _filterSales() {
+  List<FlSpot> _spots = const [];
+  List<DateTime> _spotDates = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _recomputeGraphData();
+  }
+
+  @override
+  void didUpdateWidget(covariant RevenueGraph oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.sales != oldWidget.sales) {
+      _recomputeGraphData();
+    }
+  }
+
+  double _parseDouble(dynamic value) {
+    if (value is num) return value.toDouble();
+    return double.tryParse(value?.toString() ?? '') ?? 0.0;
+  }
+
+  /// Filters, parses once, sorts, and builds chart spots outside of `build()`.
+  void _recomputeGraphData() {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
+    final tomorrow = today.add(const Duration(days: 1));
 
-    return widget.sales.where((sale) {
-      final saleDate = DateTime.parse(sale['date'].toString());
+    DateTime? startDate;
+    DateTime? endExclusive;
 
-      switch (_selectedFilter) {
-        case GraphFilter.today:
-          return !saleDate.isBefore(today);
-
-        case GraphFilter.last7Days:
-          final sevenDaysAgo = today.subtract(const Duration(days: 7));
-          return saleDate.isAfter(sevenDaysAgo);
-
-        case GraphFilter.custom:
-          if (_customRange == null) return true;
-          final start = DateTime(
+    switch (_selectedFilter) {
+      case GraphFilter.today:
+        startDate = today;
+        endExclusive = tomorrow;
+        break;
+      case GraphFilter.last7Days:
+        startDate = today.subtract(const Duration(days: 6));
+        endExclusive = tomorrow;
+        break;
+      case GraphFilter.custom:
+        if (_customRange != null) {
+          startDate = DateTime(
             _customRange!.start.year,
             _customRange!.start.month,
             _customRange!.start.day,
           );
-          final end = DateTime(
+          endExclusive = DateTime(
             _customRange!.end.year,
             _customRange!.end.month,
             _customRange!.end.day,
-            23,
-            59,
-            59,
-          );
-          return saleDate.isAfter(start) && saleDate.isBefore(end);
-      }
-    }).toList();
+          ).add(const Duration(days: 1));
+        }
+        break;
+    }
+
+    final List<({DateTime date, double total})> parsedEntries = [];
+
+    for (final sale in widget.sales) {
+      final rawDate = sale['date'];
+      if (rawDate == null) continue;
+
+      final saleDate = DateTime.tryParse(rawDate.toString());
+      if (saleDate == null) continue;
+
+      if (startDate != null && saleDate.isBefore(startDate)) continue;
+      if (endExclusive != null && !saleDate.isBefore(endExclusive)) continue;
+
+      parsedEntries.add((
+      date: saleDate,
+      total: _parseDouble(sale['total']),
+      ));
+    }
+
+    parsedEntries.sort((a, b) => a.date.compareTo(b.date));
+
+    final List<FlSpot> spots = List<FlSpot>.generate(
+      parsedEntries.length,
+          (i) => FlSpot(i.toDouble(), parsedEntries[i].total),
+      growable: false,
+    );
+    final List<DateTime> spotDates = List<DateTime>.generate(
+      parsedEntries.length,
+          (i) => parsedEntries[i].date,
+      growable: false,
+    );
+
+    _spots = spots;
+    _spotDates = spotDates;
   }
 
   Widget _buildFilterChip(String label, GraphFilter filterValue, IconData icon) {
@@ -63,7 +122,9 @@ class _RevenueGraphState extends State<RevenueGraph> {
       avatar: Icon(
         icon,
         size: 16.sp,
-        color: isSelected ? colorScheme.primary : (isDark ? Colors.white70 : Colors.grey[700]),
+        color: isSelected
+            ? colorScheme.primary
+            : (isDark ? Colors.white70 : Colors.grey[700]),
       ),
       selected: isSelected,
       selectedColor: colorScheme.primary.withValues(alpha: 0.15),
@@ -71,28 +132,32 @@ class _RevenueGraphState extends State<RevenueGraph> {
       labelStyle: TextStyle(
         fontSize: 15.sp,
         fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-        color: isSelected ? colorScheme.primary : (isDark ? Colors.white70 : Colors.grey[800]),
+        color: isSelected
+            ? colorScheme.primary
+            : (isDark ? Colors.white70 : Colors.grey[800]),
       ),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
         side: BorderSide(
-          color: isSelected ? colorScheme.primary : (isDark ? Colors.white12 : Colors.grey.shade300),
+          color: isSelected
+              ? colorScheme.primary
+              : (isDark ? Colors.white12 : Colors.grey.shade300),
         ),
       ),
       onSelected: (selected) async {
-        if (selected) {
-          if (filterValue == GraphFilter.custom) {
-            await _selectCustomDateRange(context);
-          } else {
-            setState(() {
-              _selectedFilter = filterValue;
-            });
-          }
+        if (!selected) return;
+        if (filterValue == GraphFilter.custom) {
+          await _selectCustomDateRange(context);
+        } else {
+          setState(() {
+            _selectedFilter = filterValue;
+            _recomputeGraphData();
+          });
         }
       },
     );
   }
-  /// Handles calendar selection when "Custom Range" is chosen
+
   Future<void> _selectCustomDateRange(BuildContext context) async {
     final now = DateTime.now();
     final pickedRange = await showDateRangePicker(
@@ -101,7 +166,7 @@ class _RevenueGraphState extends State<RevenueGraph> {
       lastDate: now,
       initialDateRange: _customRange ??
           DateTimeRange(
-            start: now.subtract(const Duration(days: 7)),
+            start: now.subtract(const Duration(days: 6)),
             end: now,
           ),
       builder: (context, child) {
@@ -116,66 +181,50 @@ class _RevenueGraphState extends State<RevenueGraph> {
       },
     );
 
-    if (pickedRange != null) {
-      // Validate that the selected range does not exceed 7 days
-      final int differenceInDays = pickedRange.end.difference(pickedRange.start).inDays;
+    if (pickedRange == null) return;
 
-      if (differenceInDays > 7) {
-        if (!context.mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text("Custom range cannot exceed a maximum of 7 days.",style: TextStyle(color: Colors.white),),
-            backgroundColor: Colors.red,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
+    final int differenceInDays =
+        pickedRange.end.difference(pickedRange.start).inDays;
+
+    if (differenceInDays >= 7) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text(
+            'Custom range cannot exceed a maximum of 7 days.',
+            style: TextStyle(color: Colors.white),
           ),
-        );
-        return; // Reject selection and keep previous state
-      }
-
-      setState(() {
-        _customRange = pickedRange;
-        _selectedFilter = GraphFilter.custom;
-      });
+          backgroundColor: Colors.red,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+      );
+      return;
     }
+
+    if (!mounted) return;
+    setState(() {
+      _customRange = pickedRange;
+      _selectedFilter = GraphFilter.custom;
+      _recomputeGraphData();
+    });
   }
 
-  /// Returns the subtitle label for tooltips based on the active filter
   String _getSpotLabel(DateTime date) {
-    if (_selectedFilter == GraphFilter.today) {
-      return DateFormat('hh:mm a').format(date);
-    }
-    return DateFormat('dd MMM').format(date);
+    return _selectedFilter == GraphFilter.today
+        ? _timeFormat.format(date)
+        : _dayMonthFormat.format(date);
   }
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final filteredSales = _filterSales();
-
-    // 1. Sort Filtered Sales by Time (Earliest to Latest)
-    filteredSales.sort((a, b) {
-      return DateTime.parse(a['date'].toString())
-          .compareTo(DateTime.parse(b['date'].toString()));
-    });
-
-    // 2. Generate Chart Spots
-    List<FlSpot> spots = [];
-    List<DateTime> spotDates = [];
-
-    for (int i = 0; i < filteredSales.length; i++) {
-      final saleDate = DateTime.parse(filteredSales[i]['date'].toString());
-      final total = (filteredSales[i]['total'] as num).toDouble();
-
-      spots.add(FlSpot(i.toDouble(), total));
-      spotDates.add(saleDate);
-    }
+    final lineColor = isDark ? Colors.indigoAccent : Colors.indigo;
 
     return Column(
       children: [
-        // --- Filter Dropdown Header Row ---
         Padding(
           padding: EdgeInsets.symmetric(horizontal: 1.w, vertical: 0.5.h),
           child: Column(
@@ -185,20 +234,31 @@ class _RevenueGraphState extends State<RevenueGraph> {
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    _buildFilterChip("Today", GraphFilter.today, Icons.today_rounded),
+                    _buildFilterChip(
+                      'Today',
+                      GraphFilter.today,
+                      Icons.today_rounded,
+                    ),
                     SizedBox(width: 2.w),
-                    _buildFilterChip("Last 7 Days", GraphFilter.last7Days, Icons.date_range_rounded),
+                    _buildFilterChip(
+                      'Last 7 Days',
+                      GraphFilter.last7Days,
+                      Icons.date_range_rounded,
+                    ),
                     SizedBox(width: 2.w),
-                    _buildFilterChip("Custom", GraphFilter.custom, Icons.tune_rounded),
+                    _buildFilterChip(
+                      'Custom',
+                      GraphFilter.custom,
+                      Icons.tune_rounded,
+                    ),
                   ],
                 ),
               ),
-
-              // Active Custom Range Subtitle Indicator
-              if (_selectedFilter == GraphFilter.custom && _customRange != null) ...[
+              if (_selectedFilter == GraphFilter.custom &&
+                  _customRange != null) ...[
                 SizedBox(height: 0.6.h),
                 Text(
-                  "Range: ${DateFormat('dd MMM').format(_customRange!.start)} - ${DateFormat('dd MMM').format(_customRange!.end)}",
+                  'Range: ${_dayMonthFormat.format(_customRange!.start)} - ${_dayMonthFormat.format(_customRange!.end)}',
                   style: TextStyle(
                     fontSize: 13.5.sp,
                     color: isDark ? Colors.white60 : Colors.grey[600],
@@ -209,62 +269,70 @@ class _RevenueGraphState extends State<RevenueGraph> {
             ],
           ),
         ),
-
-        // --- Chart View ---
-        Container(
-          height: 200,
-          padding: const EdgeInsets.fromLTRB(16, 24, 16, 20),
-          child: spots.isEmpty
-              ? const Center(
-            child: Text(
-              "No sales data for this period",
-              style: TextStyle(color: Colors.grey),
-            ),
-          )
-              : LineChart(
-            LineChartData(
-              lineTouchData: LineTouchData(
-                getTouchedSpotIndicator: (barData, spotIndexes) {
-                  return spotIndexes.map((index) => TouchedSpotIndicatorData(
-                    const FlLine(color: Colors.transparent),
-                    const FlDotData(show: false),
-                  )).toList();
-                },
-                touchTooltipData: LineTouchTooltipData(
-                  getTooltipColor: (touchedSpot) => Colors.white,
-                  getTooltipItems: (touchedBarSpots) {
-                    return touchedBarSpots.map((barSpot) {
-                      final int index = barSpot.x.toInt();
-                      final String label = (index >= 0 && index < spotDates.length)
-                          ? _getSpotLabel(spotDates[index])
-                          : "";
-                      return LineTooltipItem(
-                        "$label\n${formatter.format(barSpot.y)}",
-                        const TextStyle(
-                          color: Colors.indigo,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      );
-                    }).toList();
-                  },
-                ),
+        RepaintBoundary(
+          child: Container(
+            height: 200,
+            padding: const EdgeInsets.fromLTRB(16, 24, 16, 20),
+            child: _spots.isEmpty
+                ? const Center(
+              child: Text(
+                'No sales data for this period',
+                style: TextStyle(color: Colors.grey),
               ),
-              gridData: const FlGridData(show: false),
-              titlesData: const FlTitlesData(show: false),
-              borderData: FlBorderData(show: false),
-              lineBarsData: [
-                LineChartBarData(
-                  spots: spots,
-                  isCurved: true,
-                  color: Colors.indigo,
-                  barWidth: 3,
-                  dotData: const FlDotData(show: true),
-                  belowBarData: BarAreaData(
-                    show: true,
-                    color: Colors.indigo.withValues(alpha: 0.1),
+            )
+                : LineChart(
+              LineChartData(
+                lineTouchData: LineTouchData(
+                  getTouchedSpotIndicator: (barData, spotIndexes) {
+                    return spotIndexes
+                        .map(
+                          (_) => const TouchedSpotIndicatorData(
+                        FlLine(color: Colors.transparent),
+                        FlDotData(show: false),
+                      ),
+                    )
+                        .toList();
+                  },
+                  touchTooltipData: LineTouchTooltipData(
+                    getTooltipColor: (_) => isDark
+                        ? const Color(0xFF333333)
+                        : Colors.white,
+                    getTooltipItems: (touchedBarSpots) {
+                      return touchedBarSpots.map((barSpot) {
+                        final int index = barSpot.x.toInt();
+                        final String label =
+                        (index >= 0 && index < _spotDates.length)
+                            ? _getSpotLabel(_spotDates[index])
+                            : '';
+                        return LineTooltipItem(
+                          '$label\n${formatter.format(barSpot.y)}',
+                          TextStyle(
+                            color: isDark ? Colors.white : Colors.indigo,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        );
+                      }).toList();
+                    },
                   ),
                 ),
-              ],
+                gridData: const FlGridData(show: false),
+                titlesData: const FlTitlesData(show: false),
+                borderData: FlBorderData(show: false),
+                lineBarsData: [
+                  LineChartBarData(
+                    spots: _spots,
+                    isCurved: true,
+                    preventCurveOverShooting: true,
+                    color: lineColor,
+                    barWidth: 3,
+                    dotData: const FlDotData(show: true),
+                    belowBarData: BarAreaData(
+                      show: true,
+                      color: lineColor.withValues(alpha: 0.12),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

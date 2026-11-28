@@ -1,12 +1,14 @@
-import 'package:sizer/sizer.dart';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:smart_inventory/main.dart';
+import 'package:sizer/sizer.dart';
 import 'package:smart_inventory/database/database_helper.dart';
+import 'package:smart_inventory/main.dart';
 import 'package:smart_inventory/services/qr_upi.dart';
 
 // --- 1. BILLING MODULE ---
 class BillingPage extends StatefulWidget {
   const BillingPage({super.key});
+
   @override
   BillingPageState createState() => BillingPageState();
 }
@@ -15,168 +17,303 @@ class BillingPageState extends RefreshableState<BillingPage>
     with AutomaticKeepAliveClientMixin {
   @override
   bool get wantKeepAlive => true;
-  // 1. New variables to hold state locally
-  List<Map<String, dynamic>> _products = [];
-  List<Map<String, dynamic>> _filteredProducts = []; // For Search
-  bool _isSearching = false;
+
   final TextEditingController _searchController = TextEditingController();
+  final Map<int, int> _itemCounters = {};
+
+  List<Map<String, dynamic>> _products = [];
+  List<Map<String, dynamic>> _filteredProducts = [];
+  List<Map<String, dynamic>> _cart = [];
+
+  double _total = 0.0;
+  bool _isSearching = false;
   bool _isLoading = true;
+  bool _isProcessingSale = false;
 
   @override
   void initState() {
     super.initState();
-    _fetchProducts(); // Initial load
+    _fetchProducts();
   }
 
-  // 2. Optimized data fetcher (no flickering)
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  List<Map<String, dynamic>> _filterProductsList(
+    List<Map<String, dynamic>> source,
+    String keyword,
+  ) {
+    final query = keyword.trim().toLowerCase();
+    if (query.isEmpty) return List<Map<String, dynamic>>.from(source);
+
+    return source.where((product) {
+      final name = (product['name']?.toString() ?? '').toLowerCase();
+      return name.contains(query);
+    }).toList();
+  }
+
+  double _recalculateTotal() {
+    return _cart.fold<double>(
+      0.0,
+      (sum, item) =>
+          sum +
+          ((item['price'] as num?)?.toDouble() ?? 0.0) *
+              ((item['qty'] as num?)?.toInt() ?? 0),
+    );
+  }
+
+  /// Keeps cart items and counters consistent if inventory changed in another tab.
+  void _syncCartWithProducts(List<Map<String, dynamic>> latestProducts) {
+    final Map<int, Map<String, dynamic>> productById = {
+      for (final p in latestProducts)
+        if (p['id'] is num) (p['id'] as num).toInt(): p,
+    };
+
+    final List<Map<String, dynamic>> updatedCart = [];
+    for (final cartItem in _cart) {
+      final int id = (cartItem['id'] as num?)?.toInt() ?? -1;
+      final latest = productById[id];
+      if (latest == null) continue;
+
+      final int latestStock = (latest['stock'] as num?)?.toInt() ?? 0;
+      if (latestStock <= 0) continue;
+
+      final int currentQty = (cartItem['qty'] as num?)?.toInt() ?? 0;
+      final int clampedQty = currentQty > latestStock
+          ? latestStock
+          : currentQty;
+
+      if (clampedQty > 0) {
+        updatedCart.add({
+          'id': id,
+          'name': latest['name']?.toString() ?? '',
+          'price': (latest['price'] as num?)?.toDouble() ?? 0.0,
+          'cost': (latest['cost'] as num?)?.toDouble() ?? 0.0,
+          'stock': latestStock,
+          'qty': clampedQty,
+        });
+      }
+    }
+
+    _cart = updatedCart;
+    _total = _recalculateTotal();
+
+    _itemCounters.removeWhere((id, _) => !productById.containsKey(id));
+    for (final entry in _itemCounters.entries.toList()) {
+      final latestStock =
+          (productById[entry.key]?['stock'] as num?)?.toInt() ?? 0;
+      final remaining = (latestStock - _getQtyInCart(entry.key)).clamp(
+        0,
+        latestStock,
+      );
+      if (entry.value > remaining) {
+        _itemCounters[entry.key] = remaining;
+      }
+    }
+  }
+
   Future<void> _fetchProducts() async {
-    final data = await DBProvider.db.getProducts();
-    if (mounted) {
+    try {
+      final data = await DBProvider.db.getProducts();
+      if (!mounted) return;
       setState(() {
         _products = data;
-        _filteredProducts = data;
+        _syncCartWithProducts(data);
+        _filteredProducts = _filterProductsList(data, _searchController.text);
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('BillingPage: Failed to fetch products: $e');
+      }
+      if (!mounted) return;
+      setState(() {
         _isLoading = false;
       });
     }
   }
 
   void _runFilter(String enteredKeyword) {
-    List<Map<String, dynamic>> results = [];
-    if (enteredKeyword.isEmpty) {
-      results = _products;
-    } else {
-      results = _products
-          .where(
-            (user) => user["name"].toLowerCase().contains(
-              enteredKeyword.toLowerCase(),
-            ),
-          )
-          .toList();
-    }
     setState(() {
-      _filteredProducts = results;
+      _filteredProducts = _filterProductsList(_products, enteredKeyword);
     });
   }
 
   @override
   void refreshData() {
-    _fetchProducts(); // Silent background update
+    _fetchProducts();
   }
 
-  final Map<int, int> _itemCounters = {};
-  List<Map<String, dynamic>> _cart = [];
-  double _total = 0;
-
-  void _updateCounter(
-      int productId,
-      int delta,
-      int maxStock, {
-        bool isCart = false,
-        StateSetter? setModalState,
-        BuildContext? sheetCtx,
-      }) {
-    int inCart = _getQtyInCart(productId);
-    int pendingCounter = _itemCounters[productId] ?? 0;
-
-    setState(() {
-      if (isCart) {
-        int index = _cart.indexWhere((item) => item['id'] == productId);
-        if (index == -1) return;
-
-        int currentCartQty = (_cart[index]['qty'] as num).toInt();
-        double price = (_cart[index]['price'] as num).toDouble();
-        int newCartQty = currentCartQty + delta;
-
-        if (newCartQty > maxStock) {
-          return;
-        }
-
-        if (newCartQty >= 1) {
-          _cart[index]['qty'] = newCartQty;
-          _total += (price * delta);
-
-          // Ensure pending counter on main screen doesn't exceed remaining stock
-          int remainingAvailable = maxStock - newCartQty;
-          if (pendingCounter > remainingAvailable) {
-            _itemCounters[productId] = remainingAvailable;
-          }
-        } else {
-          // Quantity dropped to 0 -> remove item from cart
-          _cart.removeAt(index);
-          _total -= price;
-        }
-
-        if (_total < 0) _total = 0.0;
-      } else {
-        // Original Product List Counter Logic
-        int realAvailable = maxStock - inCart;
-        int newValue = pendingCounter + delta;
-
-        if (newValue >= 0 && newValue <= realAvailable) {
-          _itemCounters[productId] = newValue;
-        } else if (newValue > realAvailable) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text("Total in cart selection cannot exceed $maxStock"),
-              behavior: SnackBarBehavior.floating,
-              duration: const Duration(seconds: 1),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-              margin: EdgeInsets.only(bottom: 15.h, left: 4.w, right: 4.w)
-            ),
-          );
-        }
-      }
-    });
-
-    if (isCart) {
-      setModalState?.call(() {});
-      if (_cart.isEmpty && sheetCtx != null && sheetCtx.mounted) {
-        Navigator.pop(sheetCtx);
-      }
-    }
-  }
-  void _addToCart(Map<String, dynamic> product, BuildContext context) {
-    int id = product['id'];
-    int qtyToAdd = _itemCounters[id] ?? 0;
-    if (qtyToAdd <= 0) return;
-
-    setState(() {
-      // Check if item already exists in cart
-      int existingIndex = _cart.indexWhere((element) => element['id'] == id);
-
-      if (existingIndex != -1) {
-        // Update existing row
-        _cart[existingIndex]['qty'] += qtyToAdd;
-      } else {
-        // Add new row
-        _cart.add({
-          'id': id,
-          'name': product['name'],
-          'price': product['price'],
-          'cost': product['cost'],
-          'stock': product['stock'],
-          'qty': qtyToAdd,
-        });
-      }
-      _total += (product['price'] * qtyToAdd);
-      _itemCounters[id] = 0; // Reset counter after adding
-    });
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
+  void _showFloatingSnackBar(
+    String message, {
+    Color? backgroundColor,
+    Duration duration = const Duration(seconds: 1),
+    EdgeInsetsGeometry? margin,
+  }) {
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
       SnackBar(
-        content: Text("Added $qtyToAdd x ${product['name']} to cart"),
+        content: Text(message),
+        backgroundColor: backgroundColor,
         behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 1),
+        duration: duration,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        margin: EdgeInsets.only(bottom: 15.h, left: 4.w, right: 4.w)
+        margin: margin ?? EdgeInsets.only(bottom: 15.h, left: 4.w, right: 4.w),
       ),
     );
   }
 
+  void _updateCounter(
+    int productId,
+    int delta,
+    int maxStock, {
+    bool isCart = false,
+    StateSetter? setModalState,
+    BuildContext? sheetCtx,
+  }) {
+    final int inCart = _getQtyInCart(productId);
+    final int pendingCounter = _itemCounters[productId] ?? 0;
+
+    if (isCart) {
+      final int index = _cart.indexWhere((item) => item['id'] == productId);
+      if (index == -1) return;
+
+      final int currentCartQty = (_cart[index]['qty'] as num?)?.toInt() ?? 0;
+      final int newCartQty = currentCartQty + delta;
+
+      if (newCartQty > maxStock) return;
+
+      setState(() {
+        if (newCartQty >= 1) {
+          _cart[index]['qty'] = newCartQty;
+          final int remainingAvailable = maxStock - newCartQty;
+          if (pendingCounter > remainingAvailable) {
+            _itemCounters[productId] = remainingAvailable;
+          }
+        } else {
+          _cart.removeAt(index);
+        }
+        _total = _recalculateTotal();
+      });
+
+      setModalState?.call(() {});
+      if (_cart.isEmpty && sheetCtx != null && sheetCtx.mounted) {
+        Navigator.pop(sheetCtx);
+      }
+      return;
+    }
+
+    // Product list counter logic
+    final int realAvailable = (maxStock - inCart).clamp(0, maxStock);
+    final int newValue = pendingCounter + delta;
+
+    if (newValue < 0) return;
+
+    if (newValue <= realAvailable) {
+      if (newValue == pendingCounter) return;
+      setState(() {
+        _itemCounters[productId] = newValue;
+      });
+    } else {
+      _showFloatingSnackBar('Total in cart selection cannot exceed $maxStock');
+    }
+  }
+
+  void _addToCart(Map<String, dynamic> product) {
+    final int id = (product['id'] as num?)?.toInt() ?? -1;
+    if (id == -1) return;
+
+    final int stock = (product['stock'] as num?)?.toInt() ?? 0;
+    final int inCart = _getQtyInCart(id);
+    final int qtyToAdd = _itemCounters[id] ?? 0;
+
+    if (qtyToAdd <= 0 || inCart + qtyToAdd > stock) return;
+
+    final double price = (product['price'] as num?)?.toDouble() ?? 0.0;
+    final double cost = (product['cost'] as num?)?.toDouble() ?? 0.0;
+    final String name = product['name']?.toString() ?? 'Unknown';
+
+    setState(() {
+      final int existingIndex = _cart.indexWhere((item) => item['id'] == id);
+      if (existingIndex != -1) {
+        final existingQty = (_cart[existingIndex]['qty'] as num?)?.toInt() ?? 0;
+        _cart[existingIndex]['qty'] = existingQty + qtyToAdd;
+      } else {
+        _cart.add({
+          'id': id,
+          'name': name,
+          'price': price,
+          'cost': cost,
+          'stock': stock,
+          'qty': qtyToAdd,
+        });
+      }
+      _total = _recalculateTotal();
+      _itemCounters[id] = 0;
+    });
+
+    _showFloatingSnackBar('Added $qtyToAdd x $name to cart');
+  }
+
+  Future<void> _handleCompleteSale() async {
+    if (_cart.isEmpty || _isProcessingSale) return;
+
+    setState(() {
+      _isProcessingSale = true;
+    });
+
+    try {
+      final double finalAmount = _total;
+      final List<Map<String, dynamic>> cartSnapshot = _cart
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+
+      final bool? isPaid = await QrUpi.showUPIDialog(context, finalAmount);
+      if (isPaid != true || !mounted) return;
+
+      await DBProvider.db.completeSale(cartSnapshot);
+      if (!mounted) return;
+
+      setState(() {
+        _cart = [];
+        _total = 0.0;
+        _itemCounters.clear();
+      });
+
+      await _fetchProducts();
+      _showFloatingSnackBar(
+        'Sale Successfully Completed',
+        backgroundColor: Colors.green,
+        duration: const Duration(seconds: 2),
+        margin: const EdgeInsets.all(16),
+      );
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('BillingPage: Failed to complete sale: $e');
+      }
+      await _fetchProducts();
+      _showFloatingSnackBar(
+        'Unable to complete sale. Please verify stock and try again.',
+        backgroundColor: Colors.red,
+        duration: const Duration(seconds: 2),
+        margin: const EdgeInsets.all(16),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isProcessingSale = false;
+        });
+      }
+    }
+  }
+
   void _showCartSheet() {
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -185,8 +322,8 @@ class BillingPageState extends RefreshableState<BillingPage>
       ),
       builder: (sheetCtx) => StatefulBuilder(
         builder: (modalCtx, setModalState) {
-          final isDark = Theme.of(context).brightness == Brightness.dark;
-          final colorScheme = Theme.of(context).colorScheme;
+          final isDark = Theme.of(modalCtx).brightness == Brightness.dark;
+          final colorScheme = Theme.of(modalCtx).colorScheme;
 
           return Container(
             padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 1.5.h),
@@ -218,7 +355,7 @@ class BillingPageState extends RefreshableState<BillingPage>
                         ),
                         SizedBox(width: 2.w),
                         Text(
-                          "Review Cart (${_cart.length})",
+                          'Review Cart (${_cart.length})',
                           style: TextStyle(
                             fontSize: 17.sp,
                             fontWeight: FontWeight.bold,
@@ -243,7 +380,7 @@ class BillingPageState extends RefreshableState<BillingPage>
                           size: 20.sp,
                         ),
                         label: Text(
-                          "Clear",
+                          'Clear',
                           style: TextStyle(
                             color: Colors.redAccent,
                             fontSize: 15.sp,
@@ -261,150 +398,155 @@ class BillingPageState extends RefreshableState<BillingPage>
                 Expanded(
                   child: _cart.isEmpty
                       ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.remove_shopping_cart_outlined,
-                          size: 42.sp,
-                          color: isDark
-                              ? Colors.grey[600]
-                              : Colors.grey[400],
-                        ),
-                        SizedBox(height: 1.5.h),
-                        Text(
-                          "Your cart is empty",
-                          style: TextStyle(
-                            fontSize: 15.sp,
-                            fontWeight: FontWeight.w500,
-                            color: isDark
-                                ? Colors.grey[400]
-                                : Colors.grey[600],
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.remove_shopping_cart_outlined,
+                                size: 42.sp,
+                                color: isDark
+                                    ? Colors.grey[600]
+                                    : Colors.grey[400],
+                              ),
+                              SizedBox(height: 1.5.h),
+                              Text(
+                                'Your cart is empty',
+                                style: TextStyle(
+                                  fontSize: 15.sp,
+                                  fontWeight: FontWeight.w500,
+                                  color: isDark
+                                      ? Colors.grey[400]
+                                      : Colors.grey[600],
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                      ],
-                    ),
-                  )
+                        )
                       : ListView.separated(
-                    itemCount: _cart.length,
-                    separatorBuilder: (_, _) => SizedBox(height: 1.h),
-                    itemBuilder: (context, i) {
+                          itemCount: _cart.length,
+                          separatorBuilder: (_, _) => SizedBox(height: 1.h),
+                          itemBuilder: (itemCtx, i) {
+                            final item = _cart[i];
+                            final int id = (item['id'] as num?)?.toInt() ?? 0;
+                            final int stock =
+                                (item['stock'] as num?)?.toInt() ?? 0;
+                            final String name = item['name']?.toString() ?? '';
+                            final double price =
+                                (item['price'] as num?)?.toDouble() ?? 0.0;
+                            final int qty = (item['qty'] as num?)?.toInt() ?? 0;
+                            final double itemTotal = price * qty;
 
-                      final item = _cart[i];
-                      final int id = (item['id'] as num?)?.toInt() ?? 0;
-                      final int stock = (item['stock'] as num?)?.toInt() ?? 0;
-                      final String name = item['name']?.toString() ?? '';
-                      final double price = (item['price'] as num?)?.toDouble() ?? 0.0;
-                      final int qty = (item['qty'] as num?)?.toInt() ?? 0;
-                      final double itemTotal = price * qty;
-
-                      return Container(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 3.w,
-                          vertical: 1.2.h,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).cardColor,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: isDark
-                                ? Colors.white10
-                                : Colors.grey.shade200,
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            // Item Info & Unit Pricing
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment:
-                                CrossAxisAlignment.start,
+                            return Container(
+                              key: ValueKey('cart_$id'),
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 3.w,
+                                vertical: 1.2.h,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Theme.of(itemCtx).cardColor,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: isDark
+                                      ? Colors.white10
+                                      : Colors.grey.shade200,
+                                ),
+                              ),
+                              child: Row(
                                 children: [
-                                  Text(
-                                    name,
-                                    style: TextStyle(
-                                      fontSize: 15.sp,
-                                      fontWeight: FontWeight.w600,
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          name,
+                                          style: TextStyle(
+                                            fontSize: 15.sp,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        SizedBox(height: 0.4.h),
+                                        Text(
+                                          '${formatter.format(price)} x $qty = ${formatter.format(itemTotal)}',
+                                          style: TextStyle(
+                                            fontSize: 14.sp,
+                                            color: isDark
+                                                ? Colors.grey[400]
+                                                : Colors.grey[600],
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
                                   ),
-                                  SizedBox(height: 0.4.h),
-                                  Text(
-                                    "${formatter.format(price)} x $qty = ${formatter.format(itemTotal)}",
-                                    style: TextStyle(
-                                      fontSize: 14.sp,
-                                      color: isDark
-                                          ? Colors.grey[400]
-                                          : Colors.grey[600],
-                                    ),
+                                  Row(
+                                    children: [
+                                      InkWell(
+                                        borderRadius: BorderRadius.circular(20),
+                                        onTap: () => _updateCounter(
+                                          id,
+                                          -1,
+                                          stock,
+                                          isCart: true,
+                                          setModalState: setModalState,
+                                          sheetCtx: sheetCtx,
+                                        ),
+                                        child: Padding(
+                                          padding: EdgeInsets.all(1.w),
+                                          child: Icon(
+                                            qty == 1
+                                                ? Icons.delete_outline
+                                                : Icons.remove_circle_outline,
+                                            color: Colors.redAccent,
+                                            size: 21.sp,
+                                          ),
+                                        ),
+                                      ),
+                                      Padding(
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: 2.w,
+                                        ),
+                                        child: Text(
+                                          '$qty',
+                                          style: TextStyle(
+                                            fontSize: 14.sp,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                      InkWell(
+                                        borderRadius: BorderRadius.circular(20),
+                                        onTap: qty < stock
+                                            ? () => _updateCounter(
+                                                id,
+                                                1,
+                                                stock,
+                                                isCart: true,
+                                                setModalState: setModalState,
+                                                sheetCtx: sheetCtx,
+                                              )
+                                            : null,
+                                        child: Padding(
+                                          padding: EdgeInsets.all(1.w),
+                                          child: Icon(
+                                            Icons.add_circle_outline,
+                                            color: qty < stock
+                                                ? (isDark
+                                                      ? Colors.greenAccent
+                                                      : Colors.green)
+                                                : Colors.grey,
+                                            size: 21.sp,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
-                            ),
-
-                            // In-Cart Stepper (+ / - / delete)
-                            Row(
-                              children: [
-                                // Minus / Delete Button
-                                InkWell(
-                                  borderRadius: BorderRadius.circular(20),
-                                  onTap: () => _updateCounter(
-                                    id,
-                                    -1,
-                                    stock,
-                                    isCart: true,
-                                    setModalState: setModalState,
-                                    sheetCtx: sheetCtx,
-                                  ),
-                                  child: Padding(
-                                    padding: EdgeInsets.all(1.w),
-                                    child: Icon(
-                                      qty == 1 ? Icons.delete_outline : Icons.remove_circle_outline,
-                                      color: Colors.redAccent,
-                                      size: 21.sp,
-                                    ),
-                                  ),
-                                ),
-                                Padding(
-                                  padding: EdgeInsets.symmetric(horizontal: 2.w),
-                                  child: Text(
-                                    "$qty",
-                                    style: TextStyle(
-                                      fontSize: 14.sp,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-// Plus Button
-                                InkWell(
-                                  borderRadius: BorderRadius.circular(20),
-                                  onTap: () => _updateCounter(
-                                    id,
-                                    1,
-                                    stock,
-                                    isCart: true,
-                                    setModalState: setModalState,
-                                    sheetCtx: sheetCtx,
-                                  ),
-                                  child: Padding(
-                                    padding: EdgeInsets.all(1.w),
-                                    child: Icon(
-                                      Icons.add_circle_outline,
-                                      color: qty < stock
-                                          ? (isDark ? Colors.greenAccent : Colors.green)
-                                          : Colors.grey,
-                                      size: 21.sp,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
+                            );
+                          },
                         ),
-                      );
-                    },
-                  ),
                 ),
 
                 // 4. Cart Summary Footer Bar
@@ -414,7 +556,7 @@ class BillingPageState extends RefreshableState<BillingPage>
                     color: isDark ? Colors.white10 : Colors.grey[200],
                   ),
                   Padding(
-                    padding: EdgeInsets.only(top: 0.5.h, bottom: 0.5.h),
+                    padding: EdgeInsets.symmetric(vertical: 0.5.h),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -422,7 +564,7 @@ class BillingPageState extends RefreshableState<BillingPage>
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              "Subtotal",
+                              'Subtotal',
                               style: TextStyle(
                                 fontSize: 16.sp,
                                 color: isDark
@@ -444,8 +586,9 @@ class BillingPageState extends RefreshableState<BillingPage>
                         ),
                         ElevatedButton.icon(
                           style: ElevatedButton.styleFrom(
-                            backgroundColor:
-                            isDark ?  colorScheme.surfaceBright : Colors.indigo,
+                            backgroundColor: isDark
+                                ? colorScheme.surfaceBright
+                                : Colors.indigo,
                             foregroundColor: Colors.white,
                             padding: EdgeInsets.symmetric(
                               horizontal: 5.w,
@@ -461,7 +604,7 @@ class BillingPageState extends RefreshableState<BillingPage>
                           },
                           icon: const Icon(Icons.check_circle_outline),
                           label: Text(
-                            "Done",
+                            'Done',
                             style: TextStyle(
                               fontSize: 16.sp,
                               fontWeight: FontWeight.bold,
@@ -482,9 +625,9 @@ class BillingPageState extends RefreshableState<BillingPage>
 
   int _getQtyInCart(int productId) {
     int count = 0;
-    for (var item in _cart) {
-      if (item['id'] == productId) {
-        count += (item['qty'] as int);
+    for (final item in _cart) {
+      if ((item['id'] as num?)?.toInt() == productId) {
+        count += (item['qty'] as num?)?.toInt() ?? 0;
       }
     }
     return count;
@@ -493,7 +636,6 @@ class BillingPageState extends RefreshableState<BillingPage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    // Check theme once at the top of build
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colorScheme = Theme.of(context).colorScheme;
     final appBarTheme = Theme.of(context).appBarTheme;
@@ -505,25 +647,24 @@ class BillingPageState extends RefreshableState<BillingPage>
                 controller: _searchController,
                 autofocus: true,
                 cursorColor: appBarTheme.foregroundColor,
-                style: TextStyle(color: Colors.white),
+                style: const TextStyle(color: Colors.white),
                 decoration: InputDecoration(
-                  hintText: "Search products...",
+                  hintText: 'Search products...',
                   hintStyle: TextStyle(
                     color: appBarTheme.foregroundColor?.withValues(alpha: 0.7),
                   ),
                   border: InputBorder.none,
                 ),
-                onChanged: (value) => _runFilter(value),
+                onChanged: _runFilter,
               )
             : Text(
-                "New Sale",
+                'New Sale',
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   color: Colors.white,
-                  fontSize: 20.sp
+                  fontSize: 20.sp,
                 ),
               ),
-        // Keep indigo for AppBar to maintain branding in both modes
         backgroundColor: appBarTheme.backgroundColor,
         iconTheme: appBarTheme.iconTheme,
         actions: [
@@ -537,7 +678,9 @@ class BillingPageState extends RefreshableState<BillingPage>
                 _isSearching = !_isSearching;
                 if (!_isSearching) {
                   _searchController.clear();
-                  _runFilter("");
+                  _filteredProducts = List<Map<String, dynamic>>.from(
+                    _products,
+                  );
                 }
               });
             },
@@ -549,10 +692,10 @@ class BillingPageState extends RefreshableState<BillingPage>
           Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
-                : (_isLoading == false && _products.isEmpty)
+                : _products.isEmpty
                 ? Center(
                     child: Text(
-                      "No products available. Add some in Stock.",
+                      'No products available. Add some in Stock.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 16.sp,
@@ -561,23 +704,27 @@ class BillingPageState extends RefreshableState<BillingPage>
                     ),
                   )
                 : _filteredProducts.isEmpty
-                ? const Center(child: Text("No matching products found."))
+                ? const Center(child: Text('No matching products found.'))
                 : ListView.builder(
                     itemCount: _filteredProducts.length,
-                    itemBuilder: (context, i) {
+                    itemBuilder: (itemCtx, i) {
                       final item = _filteredProducts[i];
-                      int id = item['id'];
-                      int stock = item['stock'];
-                      int currentCount = _itemCounters[id] ?? 0;
-                      bool isOutOfStock = stock <= 0;
+                      final int id = (item['id'] as num?)?.toInt() ?? 0;
+                      final int stock = (item['stock'] as num?)?.toInt() ?? 0;
+                      final double price =
+                          (item['price'] as num?)?.toDouble() ?? 0.0;
+                      final String name = item['name']?.toString() ?? 'Unknown';
+                      final int currentCount = _itemCounters[id] ?? 0;
+                      final bool isOutOfStock = stock <= 0;
 
                       return Container(
+                        key: ValueKey('product_$id'),
                         margin: EdgeInsets.symmetric(
                           horizontal: 4.w,
                           vertical: 0.8.h,
                         ),
                         decoration: BoxDecoration(
-                          color: Theme.of(context).cardColor,
+                          color: Theme.of(itemCtx).cardColor,
                           borderRadius: BorderRadius.circular(15),
                           boxShadow: [
                             BoxShadow(
@@ -598,7 +745,9 @@ class BillingPageState extends RefreshableState<BillingPage>
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      item['name'],
+                                      name,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
                                         fontWeight: FontWeight.bold,
                                         fontSize: 16.sp,
@@ -606,7 +755,7 @@ class BillingPageState extends RefreshableState<BillingPage>
                                     ),
                                     SizedBox(height: 0.5.h),
                                     Text(
-                                      "Price: ${formatter.format(item['price'])}",
+                                      'Price: ${formatter.format(price)}',
                                       style: TextStyle(
                                         fontSize: 14.sp,
                                         color: isDark
@@ -615,7 +764,7 @@ class BillingPageState extends RefreshableState<BillingPage>
                                       ),
                                     ),
                                     Text(
-                                      "In Stock: $stock",
+                                      'In Stock: $stock',
                                       style: TextStyle(
                                         fontSize: 14.sp,
                                         color: stock < 5
@@ -629,20 +778,22 @@ class BillingPageState extends RefreshableState<BillingPage>
                                   ],
                                 ),
                               ),
-                              // Stepper
                               Row(
                                 children: [
                                   IconButton(
-                                    onPressed: () =>
-                                        _updateCounter(id, -1, stock),
+                                    onPressed: currentCount > 0
+                                        ? () => _updateCounter(id, -1, stock)
+                                        : null,
                                     icon: Icon(
                                       Icons.remove_circle_outline,
-                                      color: Colors.redAccent,
+                                      color: currentCount > 0
+                                          ? Colors.redAccent
+                                          : Colors.grey,
                                       size: 23.sp,
                                     ),
                                   ),
                                   Text(
-                                    "$currentCount",
+                                    '$currentCount',
                                     style: TextStyle(
                                       fontSize: 15.sp,
                                       fontWeight: FontWeight.bold,
@@ -681,10 +832,10 @@ class BillingPageState extends RefreshableState<BillingPage>
                                   elevation: 0,
                                 ),
                                 onPressed: (currentCount > 0 && !isOutOfStock)
-                                    ? () => _addToCart(item, context)
+                                    ? () => _addToCart(item)
                                     : null,
                                 child: Text(
-                                  isOutOfStock ? "Sold Out" : "Add",
+                                  isOutOfStock ? 'Sold Out' : 'Add',
                                   style: TextStyle(fontSize: 15.sp),
                                 ),
                               ),
@@ -696,7 +847,7 @@ class BillingPageState extends RefreshableState<BillingPage>
                   ),
           ),
 
-          // Checkout Section - Adapted for Dark Mode
+          // Checkout Section
           Divider(
             thickness: 1,
             color: isDark ? Colors.white10 : Colors.grey[300],
@@ -715,7 +866,6 @@ class BillingPageState extends RefreshableState<BillingPage>
                       onTap: _showCartSheet,
                       child: Row(
                         children: [
-                          // Icon adapts to the primary brand color
                           Icon(
                             Icons.shopping_cart,
                             color: isDark ? Colors.white : colorScheme.primary,
@@ -723,7 +873,7 @@ class BillingPageState extends RefreshableState<BillingPage>
                           ),
                           SizedBox(width: 2.w),
                           Text(
-                            "Items: ${_cart.length}",
+                            'Items: ${_cart.length}',
                             style: TextStyle(
                               fontSize: 16.sp,
                               fontWeight: FontWeight.bold,
@@ -735,7 +885,7 @@ class BillingPageState extends RefreshableState<BillingPage>
                       ),
                     ),
                     Text(
-                      "Total: ${formatter.format(_total)}",
+                      'Total: ${formatter.format(_total)}',
                       style: TextStyle(
                         fontSize: 18.sp,
                         fontWeight: FontWeight.bold,
@@ -749,11 +899,12 @@ class BillingPageState extends RefreshableState<BillingPage>
                   width: double.infinity,
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: isDark ? colorScheme.surfaceBright : Colors.indigo,
+                      backgroundColor: isDark
+                          ? colorScheme.surfaceBright
+                          : Colors.indigo,
                       foregroundColor: isDark
                           ? Colors.white
                           : colorScheme.onPrimary,
-
                       disabledBackgroundColor: isDark
                           ? Colors.grey[800]
                           : Colors.grey[300],
@@ -766,40 +917,25 @@ class BillingPageState extends RefreshableState<BillingPage>
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    onPressed: _cart.isEmpty
+                    onPressed: (_cart.isEmpty || _isProcessingSale)
                         ? null
-                        : () async {
-                            double finalAmount = _total;
-                            bool? isPaid = await QrUpi.showUPIDialog(
-                              context,
-                              finalAmount,
-                            );
-                            if (isPaid == true) {
-                              await DBProvider.db.completeSale(_cart);
-                              await _fetchProducts();
-                              setState(() {
-                                _cart = [];
-                                _total = 0;
-                                _itemCounters.clear();
-                                _runFilter(_searchController.text);
-                              });
-                              if (!context.mounted) return;
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text("Sale Successfully Completed"),
-                                  backgroundColor: Colors.green,
-                                  behavior: SnackBarBehavior.floating,
-                                ),
-                              );
-                            }
-                          },
-                    child: const Text(
-                      "COMPLETE SALE",
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+                        : _handleCompleteSale,
+                    child: _isProcessingSale
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text(
+                            'COMPLETE SALE',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                   ),
                 ),
               ],
