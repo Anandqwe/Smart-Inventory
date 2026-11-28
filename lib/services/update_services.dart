@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
@@ -35,10 +36,7 @@ class UpdateService {
     List<int> parseParts(String version) {
       final cleaned = version.trim().replaceFirst(RegExp(r'^[vV]'), '');
       final core = cleaned.split('-').first;
-      return core
-          .split('.')
-          .map((part) => int.tryParse(part) ?? 0)
-          .toList();
+      return core.split('.').map((part) => int.tryParse(part) ?? 0).toList();
     }
 
     final latestParts = parseParts(latest);
@@ -56,11 +54,11 @@ class UpdateService {
   }
 
   static void _showSnackBar(
-      BuildContext context,
-      String message, {
-        Color? backgroundColor,
-        Duration duration = const Duration(seconds: 2),
-      }) {
+    BuildContext context,
+    String message, {
+    Color? backgroundColor,
+    Duration duration = const Duration(seconds: 2),
+  }) {
     if (!context.mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     messenger.hideCurrentSnackBar();
@@ -97,13 +95,15 @@ class UpdateService {
         return;
       }
 
-      final response = await http.get(
-        url,
-        headers: const {
-          'Accept': 'application/vnd.github+json',
-          'User-Agent': 'Smart-Inventory/$currentVersion',
-        },
-      ).timeout(_requestTimeout);
+      final response = await http
+          .get(
+            url,
+            headers: const {
+              'Accept': 'application/vnd.github+json',
+              'User-Agent': 'Smart-Inventory/$currentVersion',
+            },
+          )
+          .timeout(_requestTimeout);
 
       if (!context.mounted) return;
 
@@ -130,7 +130,9 @@ class UpdateService {
 
       final Uri? downloadUri = Uri.tryParse(downloadUrl);
       final bool isValidDownloadUri =
-          downloadUri != null && downloadUri.scheme == 'https' && downloadUri.hasAuthority;
+          downloadUri != null &&
+          downloadUri.scheme == 'https' &&
+          downloadUri.hasAuthority;
 
       if (latestVersion.isNotEmpty &&
           isValidDownloadUri &&
@@ -164,17 +166,18 @@ class UpdateService {
   }
 
   static void _showUpdateDialog(
-      BuildContext context,
-      String version,
-      Uri downloadUri,
-      ) {
+    BuildContext context,
+    String version,
+    Uri downloadUri,
+  ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colorScheme = Theme.of(context).colorScheme;
 
     showDialog<void>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        backgroundColor: Theme.of(dialogCtx).dialogTheme.backgroundColor ??
+        backgroundColor:
+            Theme.of(dialogCtx).dialogTheme.backgroundColor ??
             colorScheme.surface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
@@ -259,8 +262,9 @@ class UpdateService {
               Expanded(
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor:
-                    isDark ? colorScheme.surfaceBright : Colors.indigo,
+                    backgroundColor: isDark
+                        ? colorScheme.surfaceBright
+                        : Colors.indigo,
                     foregroundColor: Colors.white,
                     padding: EdgeInsets.symmetric(vertical: 1.5.h),
                     elevation: 0,

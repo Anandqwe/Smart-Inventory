@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart' as sqflite;
+
 import 'database_helper.dart';
 
 class DatabaseSyncService {
@@ -46,7 +48,9 @@ class DatabaseSyncService {
 
       if (!kDebugMode && uri.scheme != 'https') {
         if (kDebugMode) {
-          debugPrint('DatabaseSyncService: Non-HTTPS BACKEND_URL blocked in release.');
+          debugPrint(
+            'DatabaseSyncService: Non-HTTPS BACKEND_URL blocked in release.',
+          );
         }
         return null;
       }
@@ -82,9 +86,8 @@ class DatabaseSyncService {
 
       // 5. Send with timeout
       final streamedResponse = await request.send().timeout(timeout);
-      final response = await http.Response.fromStream(
-        streamedResponse,
-      ).timeout(timeout);
+      final response = await http.Response.fromStream(streamedResponse)
+          .timeout(timeout);
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         return response.body;

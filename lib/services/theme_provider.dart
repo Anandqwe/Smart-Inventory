@@ -14,7 +14,7 @@ class ThemeProvider with ChangeNotifier {
   bool get isSystemMode => _themeMode == ThemeMode.system;
 
   ThemeProvider({ThemeMode? initialThemeMode})
-      : _themeMode = initialThemeMode ?? ThemeMode.system {
+    : _themeMode = initialThemeMode ?? ThemeMode.system {
     if (initialThemeMode == null) {
       _loadTheme();
     }
@@ -39,7 +39,7 @@ class ThemeProvider with ChangeNotifier {
       return ThemeMode.system;
     }
     return ThemeMode.values.firstWhere(
-          (mode) => mode.name == savedThemeStr || mode.toString() == savedThemeStr,
+      (mode) => mode.name == savedThemeStr || mode.toString() == savedThemeStr,
       orElse: () => ThemeMode.system,
     );
   }

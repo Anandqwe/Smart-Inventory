@@ -89,22 +89,19 @@ class _RevenueGraphState extends State<RevenueGraph> {
       if (startDate != null && saleDate.isBefore(startDate)) continue;
       if (endExclusive != null && !saleDate.isBefore(endExclusive)) continue;
 
-      parsedEntries.add((
-      date: saleDate,
-      total: _parseDouble(sale['total']),
-      ));
+      parsedEntries.add((date: saleDate, total: _parseDouble(sale['total'])));
     }
 
     parsedEntries.sort((a, b) => a.date.compareTo(b.date));
 
     final List<FlSpot> spots = List<FlSpot>.generate(
       parsedEntries.length,
-          (i) => FlSpot(i.toDouble(), parsedEntries[i].total),
+      (i) => FlSpot(i.toDouble(), parsedEntries[i].total),
       growable: false,
     );
     final List<DateTime> spotDates = List<DateTime>.generate(
       parsedEntries.length,
-          (i) => parsedEntries[i].date,
+      (i) => parsedEntries[i].date,
       growable: false,
     );
 
@@ -112,7 +109,11 @@ class _RevenueGraphState extends State<RevenueGraph> {
     _spotDates = spotDates;
   }
 
-  Widget _buildFilterChip(String label, GraphFilter filterValue, IconData icon) {
+  Widget _buildFilterChip(
+    String label,
+    GraphFilter filterValue,
+    IconData icon,
+  ) {
     final isSelected = _selectedFilter == filterValue;
     final colorScheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -164,17 +165,14 @@ class _RevenueGraphState extends State<RevenueGraph> {
       context: context,
       firstDate: DateTime(2020),
       lastDate: now,
-      initialDateRange: _customRange ??
-          DateTimeRange(
-            start: now.subtract(const Duration(days: 6)),
-            end: now,
-          ),
+      initialDateRange:
+          _customRange ??
+          DateTimeRange(start: now.subtract(const Duration(days: 6)), end: now),
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
-            colorScheme: Theme.of(context).colorScheme.copyWith(
-              primary: Colors.indigo,
-            ),
+            colorScheme: Theme.of(context).colorScheme
+                .copyWith(primary: Colors.indigo),
           ),
           child: child!,
         );
@@ -183,8 +181,9 @@ class _RevenueGraphState extends State<RevenueGraph> {
 
     if (pickedRange == null) return;
 
-    final int differenceInDays =
-        pickedRange.end.difference(pickedRange.start).inDays;
+    final int differenceInDays = pickedRange.end
+        .difference(pickedRange.start)
+        .inDays;
 
     if (differenceInDays >= 7) {
       if (!context.mounted) return;
@@ -275,65 +274,64 @@ class _RevenueGraphState extends State<RevenueGraph> {
             padding: const EdgeInsets.fromLTRB(16, 24, 16, 20),
             child: _spots.isEmpty
                 ? const Center(
-              child: Text(
-                'No sales data for this period',
-                style: TextStyle(color: Colors.grey),
-              ),
-            )
+                    child: Text(
+                      'No sales data for this period',
+                      style: TextStyle(color: Colors.grey),
+                    ),
+                  )
                 : LineChart(
-              LineChartData(
-                lineTouchData: LineTouchData(
-                  getTouchedSpotIndicator: (barData, spotIndexes) {
-                    return spotIndexes
-                        .map(
-                          (_) => const TouchedSpotIndicatorData(
-                        FlLine(color: Colors.transparent),
-                        FlDotData(show: false),
+                    LineChartData(
+                      lineTouchData: LineTouchData(
+                        getTouchedSpotIndicator: (barData, spotIndexes) {
+                          return spotIndexes
+                              .map(
+                                (_) => const TouchedSpotIndicatorData(
+                                  FlLine(color: Colors.transparent),
+                                  FlDotData(show: false),
+                                ),
+                              )
+                              .toList();
+                        },
+                        touchTooltipData: LineTouchTooltipData(
+                          getTooltipColor: (_) =>
+                              isDark ? const Color(0xFF333333) : Colors.white,
+                          getTooltipItems: (touchedBarSpots) {
+                            return touchedBarSpots.map((barSpot) {
+                              final int index = barSpot.x.toInt();
+                              final String label =
+                                  (index >= 0 && index < _spotDates.length)
+                                  ? _getSpotLabel(_spotDates[index])
+                                  : '';
+                              return LineTooltipItem(
+                                '$label\n${formatter.format(barSpot.y)}',
+                                TextStyle(
+                                  color: isDark ? Colors.white : Colors.indigo,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              );
+                            }).toList();
+                          },
+                        ),
                       ),
-                    )
-                        .toList();
-                  },
-                  touchTooltipData: LineTouchTooltipData(
-                    getTooltipColor: (_) => isDark
-                        ? const Color(0xFF333333)
-                        : Colors.white,
-                    getTooltipItems: (touchedBarSpots) {
-                      return touchedBarSpots.map((barSpot) {
-                        final int index = barSpot.x.toInt();
-                        final String label =
-                        (index >= 0 && index < _spotDates.length)
-                            ? _getSpotLabel(_spotDates[index])
-                            : '';
-                        return LineTooltipItem(
-                          '$label\n${formatter.format(barSpot.y)}',
-                          TextStyle(
-                            color: isDark ? Colors.white : Colors.indigo,
-                            fontWeight: FontWeight.bold,
+                      gridData: const FlGridData(show: false),
+                      titlesData: const FlTitlesData(show: false),
+                      borderData: FlBorderData(show: false),
+                      lineBarsData: [
+                        LineChartBarData(
+                          spots: _spots,
+                          isCurved: true,
+                          preventCurveOverShooting: true,
+                          color: lineColor,
+                          barWidth: 3,
+                          dotData: const FlDotData(show: true),
+                          belowBarData: BarAreaData(
+                            show: true,
+                            color: lineColor.withValues(alpha: 0.12),
                           ),
-                        );
-                      }).toList();
-                    },
-                  ),
-                ),
-                gridData: const FlGridData(show: false),
-                titlesData: const FlTitlesData(show: false),
-                borderData: FlBorderData(show: false),
-                lineBarsData: [
-                  LineChartBarData(
-                    spots: _spots,
-                    isCurved: true,
-                    preventCurveOverShooting: true,
-                    color: lineColor,
-                    barWidth: 3,
-                    dotData: const FlDotData(show: true),
-                    belowBarData: BarAreaData(
-                      show: true,
-                      color: lineColor.withValues(alpha: 0.12),
+                        ),
+                      ],
                     ),
                   ),
-                ],
-              ),
-            ),
           ),
         ),
       ],

@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -24,8 +25,9 @@ class _SalesMetricsHelper {
   static double parseSaleCost(dynamic rawItems) {
     if (rawItems == null) return 0.0;
     try {
-      final dynamic decoded =
-      rawItems is String ? jsonDecode(rawItems) : rawItems;
+      final dynamic decoded = rawItems is String
+          ? jsonDecode(rawItems)
+          : rawItems;
       if (decoded is! List) return 0.0;
 
       double totalCost = 0.0;
@@ -141,7 +143,8 @@ class _ProfitBarChartState extends State<ProfitBarChart> {
           bucket['rev'] =
               bucket['rev']! + _SalesMetricsHelper.parseDouble(sale['total']);
           bucket['cost'] =
-              bucket['cost']! + _SalesMetricsHelper.parseSaleCost(sale['items']);
+              bucket['cost']! +
+              _SalesMetricsHelper.parseSaleCost(sale['items']);
         }
       }
     }
@@ -166,17 +169,14 @@ class _ProfitBarChartState extends State<ProfitBarChart> {
       context: context,
       firstDate: DateTime(2020),
       lastDate: now,
-      initialDateRange: _customRange ??
-          DateTimeRange(
-            start: now.subtract(const Duration(days: 6)),
-            end: now,
-          ),
+      initialDateRange:
+          _customRange ??
+          DateTimeRange(start: now.subtract(const Duration(days: 6)), end: now),
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
-            colorScheme: Theme.of(context).colorScheme.copyWith(
-              primary: Colors.indigo,
-            ),
+            colorScheme: Theme.of(context).colorScheme
+                .copyWith(primary: Colors.indigo),
           ),
           child: child!,
         );
@@ -185,8 +185,9 @@ class _ProfitBarChartState extends State<ProfitBarChart> {
 
     if (pickedRange == null) return;
 
-    final int differenceInDays =
-        pickedRange.end.difference(pickedRange.start).inDays;
+    final int differenceInDays = pickedRange.end
+        .difference(pickedRange.start)
+        .inDays;
 
     if (differenceInDays >= 7) {
       if (!context.mounted) return;
@@ -214,7 +215,11 @@ class _ProfitBarChartState extends State<ProfitBarChart> {
     });
   }
 
-  Widget _buildFilterChip(String label, GraphFilter filterValue, IconData icon) {
+  Widget _buildFilterChip(
+    String label,
+    GraphFilter filterValue,
+    IconData icon,
+  ) {
     final isSelected = _selectedFilter == filterValue;
     final colorScheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -265,8 +270,9 @@ class _ProfitBarChartState extends State<ProfitBarChart> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colorScheme = Theme.of(context).colorScheme;
 
-    final double barWidth =
-    _labels.length > 20 ? 4 : (_labels.length > 10 ? 7 : 12);
+    final double barWidth = _labels.length > 20
+        ? 4
+        : (_labels.length > 10 ? 7 : 12);
     final int labelStep = _labels.length > 15 ? (_labels.length ~/ 5) : 1;
 
     return Column(
@@ -338,7 +344,7 @@ class _ProfitBarChartState extends State<ProfitBarChart> {
                 barTouchData: BarTouchData(
                   touchTooltipData: BarTouchTooltipData(
                     getTooltipColor: (group) =>
-                    isDark ? const Color(0xFF333333) : Colors.grey.shade900,
+                        isDark ? const Color(0xFF333333) : Colors.grey.shade900,
                     getTooltipItem: (group, groupIndex, rod, rodIndex) {
                       return BarTooltipItem(
                         "${rodIndex == 0 ? "Revenue" : "Cost"}\n${formatter.format(rod.toY)}",
@@ -519,7 +525,8 @@ class _PeriodBreakdownWidgetState extends State<ProfitBreakdownWidget> {
       final bool inPeriod =
           !saleDate.isBefore(startDate) && saleDate.isBefore(endExclusive);
       final bool isToday =
-          !saleDate.isBefore(todayStart) && saleDate.isBefore(todayEndExclusive);
+          !saleDate.isBefore(todayStart) &&
+          saleDate.isBefore(todayEndExclusive);
 
       if (!inPeriod && !isToday) continue;
 
@@ -548,17 +555,14 @@ class _PeriodBreakdownWidgetState extends State<ProfitBreakdownWidget> {
       context: context,
       firstDate: DateTime(2020),
       lastDate: now,
-      initialDateRange: _customRange ??
-          DateTimeRange(
-            start: DateTime(now.year, now.month, 1),
-            end: now,
-          ),
+      initialDateRange:
+          _customRange ??
+          DateTimeRange(start: DateTime(now.year, now.month, 1), end: now),
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
-            colorScheme: Theme.of(context).colorScheme.copyWith(
-              primary: Colors.indigo,
-            ),
+            colorScheme: Theme.of(context).colorScheme
+                .copyWith(primary: Colors.indigo),
           ),
           child: child!,
         );
@@ -612,10 +616,7 @@ class _PeriodBreakdownWidgetState extends State<ProfitBreakdownWidget> {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                fontSize: 15.5.sp,
-              ),
+              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5.sp),
             ),
           ),
           const SizedBox(width: 8),
@@ -633,10 +634,10 @@ class _PeriodBreakdownWidgetState extends State<ProfitBreakdownWidget> {
   }
 
   Widget _buildBreakdownChip(
-      String label,
-      BreakdownFilter filterValue,
-      IconData icon,
-      ) {
+    String label,
+    BreakdownFilter filterValue,
+    IconData icon,
+  ) {
     final isSelected = _selectedFilter == filterValue;
     final colorScheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;

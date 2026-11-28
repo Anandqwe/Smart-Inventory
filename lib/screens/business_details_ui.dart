@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sizer/sizer.dart';
+
 import '../validator.dart';
 
 class BusinessDetailsUi {
@@ -143,15 +144,14 @@ class _BusinessDetailsDialogState extends State<_BusinessDetailsDialog> {
       enabled: !_isSaving,
       textInputAction: textInputAction,
       textCapitalization: textCapitalization,
-      style: TextStyle(
-        fontSize: 15.sp,
-        color: colorScheme.onSurface,
-      ),
+      style: TextStyle(fontSize: 15.sp, color: colorScheme.onSurface),
       validator: validate,
       autovalidateMode: AutovalidateMode.onUserInteraction,
       decoration: InputDecoration(
         labelText: label,
-        labelStyle: TextStyle(color: isDark ? Colors.white70 : Colors.grey[700]),
+        labelStyle: TextStyle(
+          color: isDark ? Colors.white70 : Colors.grey[700],
+        ),
         hintText: hint,
         hintStyle: TextStyle(color: isDark ? Colors.white38 : Colors.grey[400]),
         prefixIcon: Icon(icon, color: isDark ? Colors.white : Colors.indigo),
@@ -185,8 +185,8 @@ class _BusinessDetailsDialogState extends State<_BusinessDetailsDialog> {
     final colorScheme = Theme.of(context).colorScheme;
 
     return AlertDialog(
-      backgroundColor: Theme.of(context).dialogTheme.backgroundColor ??
-          colorScheme.surface,
+      backgroundColor:
+          Theme.of(context).dialogTheme.backgroundColor ?? colorScheme.surface,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: Row(
@@ -282,17 +282,17 @@ class _BusinessDetailsDialogState extends State<_BusinessDetailsDialog> {
           onPressed: _isSaving ? null : _handleSave,
           child: _isSaving
               ? const SizedBox(
-            height: 18,
-            width: 18,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: Colors.white,
-            ),
-          )
+                  height: 18,
+                  width: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
               : const Text(
-            'SAVE DETAILS',
-            style: TextStyle(fontWeight: FontWeight.bold),
-          ),
+                  'SAVE DETAILS',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
         ),
       ],
     );

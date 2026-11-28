@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sizer/sizer.dart';
+
 import '../database/database_backup.dart';
 
 class DataBackupUi {
@@ -11,7 +12,8 @@ class DataBackupUi {
     await showDialog<void>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        backgroundColor: Theme.of(dialogCtx).dialogTheme.backgroundColor ??
+        backgroundColor:
+            Theme.of(dialogCtx).dialogTheme.backgroundColor ??
             colorScheme.surface,
         surfaceTintColor: Colors.transparent,
         clipBehavior: Clip.antiAlias,
@@ -108,7 +110,8 @@ class DataBackupUi {
     showDialog<void>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        backgroundColor: Theme.of(dialogCtx).dialogTheme.backgroundColor ??
+        backgroundColor:
+            Theme.of(dialogCtx).dialogTheme.backgroundColor ??
             colorScheme.surface,
         surfaceTintColor: Colors.transparent,
         clipBehavior: Clip.antiAlias,
@@ -173,9 +176,7 @@ class DataBackupUi {
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    TextSpan(
-                      text: 'all sales, products, and inventory data.',
-                    ),
+                    TextSpan(text: 'all sales, products, and inventory data.'),
                   ],
                 ),
               ),
@@ -211,7 +212,7 @@ class DataBackupUi {
                     if (!context.mounted) return;
 
                     final bool success =
-                    await DatabaseBackupHelper.importDatabase(context);
+                        await DatabaseBackupHelper.importDatabase(context);
                     if (!context.mounted) return;
 
                     if (success) {
@@ -243,7 +244,8 @@ class DataBackupUi {
       builder: (dialogCtx) => PopScope(
         canPop: false,
         child: AlertDialog(
-          backgroundColor: Theme.of(dialogCtx).dialogTheme.backgroundColor ??
+          backgroundColor:
+              Theme.of(dialogCtx).dialogTheme.backgroundColor ??
               colorScheme.surface,
           surfaceTintColor: Colors.transparent,
           shape: RoundedRectangleBorder(
@@ -295,13 +297,13 @@ class DataBackupUi {
   }
 
   static Widget _buildActionTile(
-      BuildContext context, {
-        required String title,
-        required String subtitle,
-        required IconData icon,
-        required Color color,
-        required VoidCallback onTap,
-      }) {
+    BuildContext context, {
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colorScheme = Theme.of(context).colorScheme;
 

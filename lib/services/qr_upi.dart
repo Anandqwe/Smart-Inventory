@@ -26,9 +26,9 @@ class QrUpi {
   }
 
   static Future<bool?> showUPIDialog(
-      BuildContext context,
-      double amount,
-      ) async {
+    BuildContext context,
+    double amount,
+  ) async {
     if (amount.isNaN || amount.isInfinite || amount <= 0) {
       return false;
     }
@@ -37,17 +37,15 @@ class QrUpi {
     if (!context.mounted) return false;
 
     final String upiId = (prefs.getString('upiId') ?? '').trim();
-    final String rawHolderName = (prefs.getString('upi_holderName') ?? '').trim();
-    final String upiHolderName =
-    rawHolderName.isNotEmpty ? rawHolderName : 'Merchant';
+    final String rawHolderName = (prefs.getString('upi_holderName') ?? '')
+        .trim();
+    final String upiHolderName = rawHolderName.isNotEmpty
+        ? rawHolderName
+        : 'Merchant';
 
     final bool isConfigured = _upiIdRegex.hasMatch(upiId);
     final String upiUrl = isConfigured
-        ? _buildUpiUri(
-      upiId: upiId,
-      holderName: upiHolderName,
-      amount: amount,
-    )
+        ? _buildUpiUri(upiId: upiId, holderName: upiHolderName, amount: amount)
         : '';
 
     return showDialog<bool>(
@@ -86,7 +84,10 @@ class QrUpi {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.qr_code_2_rounded, color: Colors.white),
+                        const Icon(
+                          Icons.qr_code_2_rounded,
+                          color: Colors.white,
+                        ),
                         const SizedBox(width: 8),
                         Flexible(
                           child: Text(
@@ -226,8 +227,9 @@ class QrUpi {
                 width: double.infinity,
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor:
-                    isDark ? colorScheme.surfaceBright : Colors.indigo,
+                    backgroundColor: isDark
+                        ? colorScheme.surfaceBright
+                        : Colors.indigo,
                     elevation: 0,
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(

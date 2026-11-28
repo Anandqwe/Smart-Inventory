@@ -86,7 +86,7 @@ class SmartBillingApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final themeMode = context.select<ThemeProvider, ThemeMode>(
-          (provider) => provider.themeMode,
+      (provider) => provider.themeMode,
     );
 
     return Sizer(
@@ -121,7 +121,7 @@ class HomeScreenState extends State<HomeScreen> {
 
   final List<GlobalKey<RefreshableState>> _keys = List.generate(
     _tabCount,
-        (_) => GlobalKey<RefreshableState>(),
+    (_) => GlobalKey<RefreshableState>(),
     growable: false,
   );
 
@@ -151,10 +151,7 @@ class HomeScreenState extends State<HomeScreen> {
     final double navBarHeight = (9.h).clamp(64.0, 84.0);
 
     return Scaffold(
-      body: IndexedStack(
-        index: _currentIndex,
-        children: _pages,
-      ),
+      body: IndexedStack(index: _currentIndex, children: _pages),
       bottomNavigationBar: NavigationBar(
         height: navBarHeight,
         elevation: 0,

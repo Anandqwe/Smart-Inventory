@@ -72,26 +72,20 @@ class SmartRestockResponse {
 
     final List<InventoryPrediction> predictions = rawPredictions is List
         ? List<InventoryPrediction>.unmodifiable(
-      rawPredictions
-          .whereType()
-          .map(
-            (item) => InventoryPrediction.fromJson(
-          Map<String, dynamic>.from(item),
-        ),
-      ),
-    )
+            rawPredictions.whereType().map(
+              (item) =>
+                  InventoryPrediction.fromJson(Map<String, dynamic>.from(item)),
+            ),
+          )
         : const [];
 
     final List<AssociationRule> rules = rawRules is List
         ? List<AssociationRule>.unmodifiable(
-      rawRules
-          .whereType()
-          .map(
-            (item) => AssociationRule.fromJson(
-          Map<String, dynamic>.from(item),
-        ),
-      ),
-    )
+            rawRules.whereType().map(
+              (item) =>
+                  AssociationRule.fromJson(Map<String, dynamic>.from(item)),
+            ),
+          )
         : const [];
 
     return SmartRestockResponse(
@@ -104,7 +98,9 @@ class SmartRestockResponse {
   static SmartRestockResponse parseFromJsonString(String rawJson) {
     final dynamic decoded = jsonDecode(rawJson);
     if (decoded is! Map) {
-      throw const FormatException('Expected a JSON object for SmartRestockResponse.');
+      throw const FormatException(
+        'Expected a JSON object for SmartRestockResponse.',
+      );
     }
     return SmartRestockResponse.fromJson(Map<String, dynamic>.from(decoded));
   }

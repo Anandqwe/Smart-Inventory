@@ -24,7 +24,7 @@ class _SmartRestockAnalyticsPageState extends State<SmartRestockAnalyticsPage> {
 
   Future<SmartRestockResponse?> _fetchAnalysisData() async {
     final String? jsonString =
-    await DatabaseSyncService.uploadDatabaseToPython();
+        await DatabaseSyncService.uploadDatabaseToPython();
     if (jsonString == null || jsonString.trim().isEmpty) return null;
 
     return compute(SmartRestockResponse.parseFromJsonString, jsonString);
@@ -46,17 +46,18 @@ class _SmartRestockAnalyticsPageState extends State<SmartRestockAnalyticsPage> {
   }
 
   void _showCrossSellingSummaryModal(
-      BuildContext context,
-      List<AssociationRule> rules,
-      ) {
+    BuildContext context,
+    List<AssociationRule> rules,
+  ) {
     if (rules.isEmpty) return;
 
     final double avgConfidence =
         rules.fold(0.0, (sum, r) => sum + r.confidence) / rules.length;
     final double avgLift =
         rules.fold(0.0, (sum, r) => sum + r.lift) / rules.length;
-    final List<AssociationRule> perfectMatches =
-    rules.where((r) => r.confidence >= 1.0).toList();
+    final List<AssociationRule> perfectMatches = rules
+        .where((r) => r.confidence >= 1.0)
+        .toList();
 
     showModalBottomSheet<void>(
       context: context,
@@ -144,74 +145,74 @@ class _SmartRestockAnalyticsPageState extends State<SmartRestockAnalyticsPage> {
                   Expanded(
                     child: perfectMatches.isEmpty
                         ? Center(
-                      child: Text(
-                        'No 100% confidence pairs available.',
-                        style: TextStyle(
-                          color: colorScheme.onSurfaceVariant,
-                          fontSize: 13.sp,
-                        ),
-                      ),
-                    )
-                        : ListView.builder(
-                      controller: scrollController,
-                      itemCount: perfectMatches.length,
-                      itemBuilder: (_, index) {
-                        final rule = perfectMatches[index];
-                        return Container(
-                          key: ValueKey('perfect_$index'),
-                          margin: EdgeInsets.only(bottom: 1.h),
-                          padding: EdgeInsets.all(3.w),
-                          decoration: BoxDecoration(
-                            color: Colors.amber.withValues(
-                              alpha: isDark ? 0.14 : 0.08,
-                            ),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: isDark
-                                  ? Colors.amber.shade700
-                                  : Colors.amber.shade300,
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.star_rounded,
-                                color: isDark
-                                    ? Colors.amber.shade400
-                                    : Colors.amber.shade800,
-                                size: 20.sp,
+                            child: Text(
+                              'No 100% confidence pairs available.',
+                              style: TextStyle(
+                                color: colorScheme.onSurfaceVariant,
+                                fontSize: 13.sp,
                               ),
-                              SizedBox(width: 3.w),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment:
-                                  CrossAxisAlignment.start,
+                            ),
+                          )
+                        : ListView.builder(
+                            controller: scrollController,
+                            itemCount: perfectMatches.length,
+                            itemBuilder: (_, index) {
+                              final rule = perfectMatches[index];
+                              return Container(
+                                key: ValueKey('perfect_$index'),
+                                margin: EdgeInsets.only(bottom: 1.h),
+                                padding: EdgeInsets.all(3.w),
+                                decoration: BoxDecoration(
+                                  color: Colors.amber.withValues(
+                                    alpha: isDark ? 0.14 : 0.08,
+                                  ),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: isDark
+                                        ? Colors.amber.shade700
+                                        : Colors.amber.shade300,
+                                  ),
+                                ),
+                                child: Row(
                                   children: [
-                                    Text(
-                                      '${rule.antecedents.join(', ')} ➔ ${rule.consequents.join(', ')}',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 14.sp,
-                                        color: colorScheme.onSurface,
-                                      ),
+                                    Icon(
+                                      Icons.star_rounded,
+                                      color: isDark
+                                          ? Colors.amber.shade400
+                                          : Colors.amber.shade800,
+                                      size: 20.sp,
                                     ),
-                                    SizedBox(height: 0.3.h),
-                                    Text(
-                                      'Confidence: 100%  •  Lift: ${rule.lift.toStringAsFixed(2)}',
-                                      style: TextStyle(
-                                        color:
-                                        colorScheme.onSurfaceVariant,
-                                        fontSize: 12.5.sp,
+                                    SizedBox(width: 3.w),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            '${rule.antecedents.join(', ')} ➔ ${rule.consequents.join(', ')}',
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 14.sp,
+                                              color: colorScheme.onSurface,
+                                            ),
+                                          ),
+                                          SizedBox(height: 0.3.h),
+                                          Text(
+                                            'Confidence: 100%  •  Lift: ${rule.lift.toStringAsFixed(2)}',
+                                            style: TextStyle(
+                                              color:
+                                                  colorScheme.onSurfaceVariant,
+                                              fontSize: 12.5.sp,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ],
                                 ),
-                              ),
-                            ],
+                              );
+                            },
                           ),
-                        );
-                      },
-                    ),
                   ),
                 ],
               ),
@@ -223,11 +224,11 @@ class _SmartRestockAnalyticsPageState extends State<SmartRestockAnalyticsPage> {
   }
 
   Widget _buildSummaryRow(
-      BuildContext context,
-      IconData icon,
-      String title,
-      String value,
-      ) {
+    BuildContext context,
+    IconData icon,
+    String title,
+    String value,
+  ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colorScheme = Theme.of(context).colorScheme;
 
@@ -341,15 +342,19 @@ class _SmartRestockAnalyticsPageState extends State<SmartRestockAnalyticsPage> {
             }
 
             final data = snapshot.data!;
-            final int reorderCount =
-                data.predictions.where((i) => i.needsReorder).length;
+            final int reorderCount = data.predictions
+                .where((i) => i.needsReorder)
+                .length;
 
-            final List<InventoryPrediction> filteredPredictions =
-            data.predictions.where((item) {
-              if (_selectedFilter == 'Needs Reorder') return item.needsReorder;
-              if (_selectedFilter == 'Optimal') return !item.needsReorder;
-              return true;
-            }).toList();
+            final List<InventoryPrediction> filteredPredictions = data
+                .predictions
+                .where((item) {
+                  if (_selectedFilter == 'Needs Reorder')
+                    return item.needsReorder;
+                  if (_selectedFilter == 'Optimal') return !item.needsReorder;
+                  return true;
+                })
+                .toList();
 
             return TabBarView(
               children: [
@@ -363,8 +368,8 @@ class _SmartRestockAnalyticsPageState extends State<SmartRestockAnalyticsPage> {
                       ),
                       color: isDark
                           ? colorScheme.surfaceContainerHighest.withValues(
-                        alpha: 0.3,
-                      )
+                              alpha: 0.3,
+                            )
                           : Colors.white,
                       child: SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
@@ -392,13 +397,13 @@ class _SmartRestockAnalyticsPageState extends State<SmartRestockAnalyticsPage> {
                               labelStyle: TextStyle(
                                 color: _selectedFilter == 'Needs Reorder'
                                     ? (isDark
-                                    ? Colors.red.shade200
-                                    : Colors.red.shade900)
+                                          ? Colors.red.shade200
+                                          : Colors.red.shade900)
                                     : null,
                                 fontWeight: FontWeight.w600,
                               ),
                               onSelected: (_) => setState(
-                                    () => _selectedFilter = 'Needs Reorder',
+                                () => _selectedFilter = 'Needs Reorder',
                               ),
                             ),
                             SizedBox(width: 2.w),
@@ -414,8 +419,8 @@ class _SmartRestockAnalyticsPageState extends State<SmartRestockAnalyticsPage> {
                               labelStyle: TextStyle(
                                 color: _selectedFilter == 'Optimal'
                                     ? (isDark
-                                    ? Colors.green.shade200
-                                    : Colors.green.shade900)
+                                          ? Colors.green.shade200
+                                          : Colors.green.shade900)
                                     : null,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -432,176 +437,178 @@ class _SmartRestockAnalyticsPageState extends State<SmartRestockAnalyticsPage> {
                         onRefresh: _reloadAnalysisData,
                         child: filteredPredictions.isEmpty
                             ? ListView(
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          children: [
-                            SizedBox(height: 20.h),
-                            const Center(
-                              child: Text(
-                                'No items match this filter criteria.',
-                              ),
-                            ),
-                          ],
-                        )
-                            : ListView.builder(
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          padding: EdgeInsets.all(4.w),
-                          itemCount: filteredPredictions.length,
-                          itemBuilder: (_, index) {
-                            final item = filteredPredictions[index];
-                            final isReorder = item.needsReorder;
-                            final Color statusColor = isReorder
-                                ? (isDark
-                                ? Colors.red.shade300
-                                : Colors.red.shade700)
-                                : (isDark
-                                ? Colors.green.shade300
-                                : Colors.green.shade700);
-                            final Color statusBg = isReorder
-                                ? (isDark
-                                ? Colors.red.withValues(alpha: 0.18)
-                                : Colors.red.shade50)
-                                : (isDark
-                                ? Colors.green.withValues(alpha: 0.18)
-                                : Colors.green.shade50);
-
-                            return Container(
-                              key: ValueKey('pred_${item.productId}'),
-                              margin: EdgeInsets.only(bottom: 1.5.h),
-                              decoration: BoxDecoration(
-                                color: isDark
-                                    ? colorScheme.surfaceContainer
-                                    : Colors.white,
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: isReorder
-                                      ? (isDark
-                                      ? Colors.red.shade700
-                                      .withValues(alpha: 0.5)
-                                      : Colors.red.shade200)
-                                      : colorScheme.outlineVariant
-                                      .withValues(alpha: 0.5),
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(
-                                      alpha: 0.02,
+                                physics: const AlwaysScrollableScrollPhysics(),
+                                children: [
+                                  SizedBox(height: 20.h),
+                                  const Center(
+                                    child: Text(
+                                      'No items match this filter criteria.',
                                     ),
-                                    blurRadius: 8,
-                                    offset: const Offset(0, 2),
                                   ),
                                 ],
-                              ),
-                              child: Padding(
+                              )
+                            : ListView.builder(
+                                physics: const AlwaysScrollableScrollPhysics(),
                                 padding: EdgeInsets.all(4.w),
-                                child: Row(
-                                  crossAxisAlignment:
-                                  CrossAxisAlignment.start,
-                                  children: [
-                                    Container(
-                                      padding: EdgeInsets.all(2.5.w),
-                                      decoration: BoxDecoration(
-                                        color: statusBg,
-                                        borderRadius:
-                                        BorderRadius.circular(10),
+                                itemCount: filteredPredictions.length,
+                                itemBuilder: (_, index) {
+                                  final item = filteredPredictions[index];
+                                  final isReorder = item.needsReorder;
+                                  final Color statusColor = isReorder
+                                      ? (isDark
+                                            ? Colors.red.shade300
+                                            : Colors.red.shade700)
+                                      : (isDark
+                                            ? Colors.green.shade300
+                                            : Colors.green.shade700);
+                                  final Color statusBg = isReorder
+                                      ? (isDark
+                                            ? Colors.red.withValues(alpha: 0.18)
+                                            : Colors.red.shade50)
+                                      : (isDark
+                                            ? Colors.green.withValues(
+                                                alpha: 0.18,
+                                              )
+                                            : Colors.green.shade50);
+
+                                  return Container(
+                                    key: ValueKey('pred_${item.productId}'),
+                                    margin: EdgeInsets.only(bottom: 1.5.h),
+                                    decoration: BoxDecoration(
+                                      color: isDark
+                                          ? colorScheme.surfaceContainer
+                                          : Colors.white,
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(
+                                        color: isReorder
+                                            ? (isDark
+                                                  ? Colors.red.shade700
+                                                        .withValues(alpha: 0.5)
+                                                  : Colors.red.shade200)
+                                            : colorScheme.outlineVariant
+                                                  .withValues(alpha: 0.5),
                                       ),
-                                      child: Icon(
-                                        isReorder
-                                            ? Icons.warning_amber_rounded
-                                            : Icons
-                                            .check_circle_outline_rounded,
-                                        color: statusColor,
-                                        size: 20.sp,
-                                      ),
-                                    ),
-                                    SizedBox(width: 3.w),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            item.productName,
-                                            maxLines: 2,
-                                            overflow:
-                                            TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 17.sp,
-                                            ),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black.withValues(
+                                            alpha: 0.02,
                                           ),
-                                          SizedBox(height: 0.5.h),
-                                          Text(
-                                            'Current Stock: ${item.currentStock} units  •  Velocity: ~${item.dailyVelocity.toStringAsFixed(1)}/day',
-                                            style: TextStyle(
-                                              color: colorScheme
-                                                  .onSurfaceVariant,
-                                              fontSize: 14.2.sp,
-                                            ),
-                                          ),
-                                          SizedBox(height: 0.3.h),
-                                          Text(
-                                            'Estimated Stockout: ${item.daysRemaining} days remaining',
-                                            style: TextStyle(
-                                              color:
-                                              item.daysRemaining <= 3
-                                                  ? statusColor
-                                                  : colorScheme
-                                                  .onSurfaceVariant,
-                                              fontSize: 12.9.sp,
-                                              fontWeight:
-                                              item.daysRemaining <= 3
-                                                  ? FontWeight.w600
-                                                  : FontWeight.normal,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    SizedBox(width: 2.w),
-                                    Column(
-                                      crossAxisAlignment:
-                                      CrossAxisAlignment.end,
-                                      children: [
-                                        Container(
-                                          padding: EdgeInsets.symmetric(
-                                            horizontal: 2.5.w,
-                                            vertical: 0.5.h,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: statusBg,
-                                            borderRadius:
-                                            BorderRadius.circular(20),
-                                          ),
-                                          child: Text(
-                                            item.status,
-                                            style: TextStyle(
-                                              color: statusColor,
-                                              fontSize: 13.sp,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                          ),
+                                          blurRadius: 8,
+                                          offset: const Offset(0, 2),
                                         ),
-                                        if (isReorder) ...[
-                                          SizedBox(height: 1.h),
-                                          Text(
-                                            'Order +${item.recommendedOrderQty}',
-                                            style: TextStyle(
-                                              color: isDark
-                                                  ? Colors.red.shade300
-                                                  : Colors.red.shade900,
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 15.sp,
-                                            ),
-                                          ),
-                                        ],
                                       ],
                                     ),
-                                  ],
-                                ),
+                                    child: Padding(
+                                      padding: EdgeInsets.all(4.w),
+                                      child: Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Container(
+                                            padding: EdgeInsets.all(2.5.w),
+                                            decoration: BoxDecoration(
+                                              color: statusBg,
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                            ),
+                                            child: Icon(
+                                              isReorder
+                                                  ? Icons.warning_amber_rounded
+                                                  : Icons
+                                                        .check_circle_outline_rounded,
+                                              color: statusColor,
+                                              size: 20.sp,
+                                            ),
+                                          ),
+                                          SizedBox(width: 3.w),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  item.productName,
+                                                  maxLines: 2,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontWeight: FontWeight.bold,
+                                                    fontSize: 17.sp,
+                                                  ),
+                                                ),
+                                                SizedBox(height: 0.5.h),
+                                                Text(
+                                                  'Current Stock: ${item.currentStock} units  •  Velocity: ~${item.dailyVelocity.toStringAsFixed(1)}/day',
+                                                  style: TextStyle(
+                                                    color: colorScheme
+                                                        .onSurfaceVariant,
+                                                    fontSize: 14.2.sp,
+                                                  ),
+                                                ),
+                                                SizedBox(height: 0.3.h),
+                                                Text(
+                                                  'Estimated Stockout: ${item.daysRemaining} days remaining',
+                                                  style: TextStyle(
+                                                    color:
+                                                        item.daysRemaining <= 3
+                                                        ? statusColor
+                                                        : colorScheme
+                                                              .onSurfaceVariant,
+                                                    fontSize: 12.9.sp,
+                                                    fontWeight:
+                                                        item.daysRemaining <= 3
+                                                        ? FontWeight.w600
+                                                        : FontWeight.normal,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          SizedBox(width: 2.w),
+                                          Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.end,
+                                            children: [
+                                              Container(
+                                                padding: EdgeInsets.symmetric(
+                                                  horizontal: 2.5.w,
+                                                  vertical: 0.5.h,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: statusBg,
+                                                  borderRadius:
+                                                      BorderRadius.circular(20),
+                                                ),
+                                                child: Text(
+                                                  item.status,
+                                                  style: TextStyle(
+                                                    color: statusColor,
+                                                    fontSize: 13.sp,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
+                                              ),
+                                              if (isReorder) ...[
+                                                SizedBox(height: 1.h),
+                                                Text(
+                                                  'Order +${item.recommendedOrderQty}',
+                                                  style: TextStyle(
+                                                    color: isDark
+                                                        ? Colors.red.shade300
+                                                        : Colors.red.shade900,
+                                                    fontWeight: FontWeight.bold,
+                                                    fontSize: 15.sp,
+                                                  ),
+                                                ),
+                                              ],
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                },
                               ),
-                            );
-                          },
-                        ),
                       ),
                     ),
                   ],
@@ -614,115 +621,116 @@ class _SmartRestockAnalyticsPageState extends State<SmartRestockAnalyticsPage> {
                       onRefresh: _reloadAnalysisData,
                       child: data.associationRules.isEmpty
                           ? ListView(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        children: [
-                          SizedBox(height: 25.h),
-                          const Center(
-                            child: Text(
-                              'No strong association patterns mined yet.',
-                            ),
-                          ),
-                        ],
-                      )
-                          : ListView.builder(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: EdgeInsets.fromLTRB(4.w, 4.w, 4.w, 10.h),
-                        itemCount: data.associationRules.length,
-                        itemBuilder: (_, index) {
-                          final rule = data.associationRules[index];
-                          return Container(
-                            key: ValueKey('rule_$index'),
-                            margin: EdgeInsets.only(bottom: 1.5.h),
-                            decoration: BoxDecoration(
-                              color: isDark
-                                  ? colorScheme.surfaceContainer
-                                  : Colors.white,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: colorScheme.outlineVariant
-                                    .withValues(alpha: 0.5),
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(
-                                    alpha: 0.02,
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              children: [
+                                SizedBox(height: 25.h),
+                                const Center(
+                                  child: Text(
+                                    'No strong association patterns mined yet.',
                                   ),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 2),
                                 ),
                               ],
-                            ),
-                            child: Padding(
-                              padding: EdgeInsets.all(4.w),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    padding: EdgeInsets.all(3.w),
-                                    decoration: BoxDecoration(
-                                      color: colorScheme.primaryContainer
-                                          .withValues(alpha: 0.4),
-                                      borderRadius:
-                                      BorderRadius.circular(12),
+                            )
+                          : ListView.builder(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              padding: EdgeInsets.fromLTRB(4.w, 4.w, 4.w, 10.h),
+                              itemCount: data.associationRules.length,
+                              itemBuilder: (_, index) {
+                                final rule = data.associationRules[index];
+                                return Container(
+                                  key: ValueKey('rule_$index'),
+                                  margin: EdgeInsets.only(bottom: 1.5.h),
+                                  decoration: BoxDecoration(
+                                    color: isDark
+                                        ? colorScheme.surfaceContainer
+                                        : Colors.white,
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: colorScheme.outlineVariant
+                                          .withValues(alpha: 0.5),
                                     ),
-                                    child: Icon(
-                                      Icons.link_rounded,
-                                      color: colorScheme.primary,
-                                      size: 20.sp,
-                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withValues(
+                                          alpha: 0.02,
+                                        ),
+                                        blurRadius: 8,
+                                        offset: const Offset(0, 2),
+                                      ),
+                                    ],
                                   ),
-                                  SizedBox(width: 3.w),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                      CrossAxisAlignment.start,
+                                  child: Padding(
+                                    padding: EdgeInsets.all(4.w),
+                                    child: Row(
                                       children: [
-                                        Text(
-                                          'If buying: ${rule.antecedents.join(', ')}',
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 15.sp,
+                                        Container(
+                                          padding: EdgeInsets.all(3.w),
+                                          decoration: BoxDecoration(
+                                            color: colorScheme.primaryContainer
+                                                .withValues(alpha: 0.4),
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
                                           ),
-                                        ),
-                                        SizedBox(height: 0.3.h),
-                                        Text(
-                                          'Also buys: ${rule.consequents.join(', ')}',
-                                          style: TextStyle(
+                                          child: Icon(
+                                            Icons.link_rounded,
                                             color: colorScheme.primary,
-                                            fontWeight: FontWeight.w600,
-                                            fontSize: 14.5.sp,
+                                            size: 20.sp,
                                           ),
                                         ),
-                                        SizedBox(height: 0.8.h),
-                                        Row(
-                                          children: [
-                                            Text(
-                                              'Confidence: ${(rule.confidence * 100).toStringAsFixed(0)}%',
-                                              style: TextStyle(
-                                                color: colorScheme
-                                                    .onSurfaceVariant,
-                                                fontSize: 14.5.sp,
+                                        SizedBox(width: 3.w),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                'If buying: ${rule.antecedents.join(', ')}',
+                                                style: TextStyle(
+                                                  fontWeight: FontWeight.bold,
+                                                  fontSize: 15.sp,
+                                                ),
                                               ),
-                                            ),
-                                            SizedBox(width: 3.w),
-                                            Text(
-                                              'Lift: ${rule.lift.toStringAsFixed(2)}',
-                                              style: TextStyle(
-                                                color: colorScheme
-                                                    .onSurfaceVariant,
-                                                fontSize: 14.5.sp,
+                                              SizedBox(height: 0.3.h),
+                                              Text(
+                                                'Also buys: ${rule.consequents.join(', ')}',
+                                                style: TextStyle(
+                                                  color: colorScheme.primary,
+                                                  fontWeight: FontWeight.w600,
+                                                  fontSize: 14.5.sp,
+                                                ),
                                               ),
-                                            ),
-                                          ],
+                                              SizedBox(height: 0.8.h),
+                                              Row(
+                                                children: [
+                                                  Text(
+                                                    'Confidence: ${(rule.confidence * 100).toStringAsFixed(0)}%',
+                                                    style: TextStyle(
+                                                      color: colorScheme
+                                                          .onSurfaceVariant,
+                                                      fontSize: 14.5.sp,
+                                                    ),
+                                                  ),
+                                                  SizedBox(width: 3.w),
+                                                  Text(
+                                                    'Lift: ${rule.lift.toStringAsFixed(2)}',
+                                                    style: TextStyle(
+                                                      color: colorScheme
+                                                          .onSurfaceVariant,
+                                                      fontSize: 14.5.sp,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ],
+                                          ),
                                         ),
                                       ],
                                     ),
                                   ),
-                                ],
-                              ),
+                                );
+                              },
                             ),
-                          );
-                        },
-                      ),
                     ),
                     if (data.associationRules.isNotEmpty)
                       Positioned(

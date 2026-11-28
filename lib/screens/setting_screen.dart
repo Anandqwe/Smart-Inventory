@@ -12,7 +12,7 @@ class SettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final themeMode = context.select<ThemeProvider, ThemeMode>(
-          (provider) => provider.themeMode,
+      (provider) => provider.themeMode,
     );
     final appBarTheme = Theme.of(context).appBarTheme;
     final colorScheme = Theme.of(context).colorScheme;
@@ -138,13 +138,13 @@ class SettingsPage extends StatelessWidget {
   }
 
   Widget _buildSettingsTile(
-      BuildContext context, {
-        required IconData icon,
-        required String title,
-        required String subtitle,
-        required VoidCallback onTap,
-        Widget? trailing,
-      }) {
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+    Widget? trailing,
+  }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colorScheme = Theme.of(context).colorScheme;
 
@@ -205,10 +205,7 @@ class SettingsPage extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (trailing != null) ...[
-                  SizedBox(width: 2.w),
-                  trailing,
-                ],
+                if (trailing != null) ...[SizedBox(width: 2.w), trailing],
               ],
             ),
           ),
@@ -313,14 +310,14 @@ class SettingsPage extends StatelessWidget {
   }
 
   Widget _buildThemeOption(
-      BuildContext context, {
-        required String title,
-        required String subtitle,
-        required IconData icon,
-        required ThemeMode value,
-        required bool isSelected,
-        required VoidCallback onTap,
-      }) {
+    BuildContext context, {
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required ThemeMode value,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
     final colorScheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -364,8 +361,9 @@ class SettingsPage extends StatelessWidget {
                       Text(
                         title,
                         style: TextStyle(
-                          fontWeight:
-                          isSelected ? FontWeight.bold : FontWeight.w600,
+                          fontWeight: isSelected
+                              ? FontWeight.bold
+                              : FontWeight.w600,
                           fontSize: 16.sp,
                           color: colorScheme.onSurface,
                         ),
