@@ -843,11 +843,9 @@ class _DashboardPageState extends RefreshableState<DashboardPage>
             ],
           ),
         ),
-        body: Container(
-          color: Theme.of(context).scaffoldBackgroundColor,
-          child: TabBarView(
+        body:
+          TabBarView(
             children: [_saleSummary(), _buildProfitSummaryTab()],
-          ),
         ),
       ),
     );

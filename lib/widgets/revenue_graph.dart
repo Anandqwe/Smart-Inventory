@@ -49,35 +49,87 @@ class _RevenueGraphState extends State<RevenueGraph> {
     final today = DateTime(now.year, now.month, now.day);
     final tomorrow = today.add(const Duration(days: 1));
 
-    DateTime? startDate;
-    DateTime? endExclusive;
+    // Daily aggregated plotting for Last 7 Days and Custom Range
+    if (_selectedFilter == GraphFilter.last7Days ||
+        _selectedFilter == GraphFilter.custom) {
+      final DateTime startDate;
+      final DateTime endExclusive;
 
-    switch (_selectedFilter) {
-      case GraphFilter.today:
-        startDate = today;
-        endExclusive = tomorrow;
-        break;
-      case GraphFilter.last7Days:
+      if (_selectedFilter == GraphFilter.custom && _customRange != null) {
+        startDate = DateTime(
+          _customRange!.start.year,
+          _customRange!.start.month,
+          _customRange!.start.day,
+        );
+        endExclusive = DateTime(
+          _customRange!.end.year,
+          _customRange!.end.month,
+          _customRange!.end.day,
+        ).add(const Duration(days: 1));
+      } else {
         startDate = today.subtract(const Duration(days: 6));
         endExclusive = tomorrow;
-        break;
-      case GraphFilter.custom:
-        if (_customRange != null) {
-          startDate = DateTime(
-            _customRange!.start.year,
-            _customRange!.start.month,
-            _customRange!.start.day,
-          );
-          endExclusive = DateTime(
-            _customRange!.end.year,
-            _customRange!.end.month,
-            _customRange!.end.day,
-          ).add(const Duration(days: 1));
+      }
+
+      final int totalDays = endExclusive.difference(startDate).inDays;
+      if (totalDays <= 0) {
+        _spots = const [];
+        _spotDates = const [];
+        return;
+      }
+
+      final List<DateTime> days = List<DateTime>.generate(
+        totalDays,
+            (i) => DateTime(startDate.year, startDate.month, startDate.day + i),
+        growable: false,
+      );
+      final List<double> dailyTotals = List<double>.filled(totalDays, 0.0);
+      bool hasAnySale = false;
+
+      for (final sale in widget.sales) {
+        final rawDate = sale['date'];
+        if (rawDate == null) continue;
+
+        final saleDate = DateTime.tryParse(rawDate.toString());
+        if (saleDate == null) continue;
+        if (saleDate.isBefore(startDate) || !saleDate.isBefore(endExclusive)) {
+          continue;
         }
-        break;
+
+        final saleDay = DateTime(saleDate.year, saleDate.month, saleDate.day);
+        final int dayIndex = saleDay.difference(startDate).inDays;
+        if (dayIndex >= 0 && dayIndex < totalDays) {
+          dailyTotals[dayIndex] += _parseDouble(sale['total']);
+          hasAnySale = true;
+        }
+      }
+
+      if (!hasAnySale) {
+        _spots = const [];
+        _spotDates = const [];
+        return;
+      }
+
+      _spots = List<FlSpot>.generate(
+        totalDays,
+            (i) => FlSpot(i.toDouble(), dailyTotals[i]),
+        growable: false,
+      );
+      _spotDates = days;
+      return;
     }
 
-    final List<({DateTime date, double total})> parsedEntries = [];
+    // 4-hour aggregated plotting for Today (6 slots: 00:00, 04:00, ..., 20:00)
+    const int totalSlots = 6;
+    const int hoursPerSlot = 4;
+
+    final List<DateTime> slotDates = List<DateTime>.generate(
+      totalSlots,
+          (i) => DateTime(today.year, today.month, today.day, i * hoursPerSlot),
+      growable: false,
+    );
+    final List<double> slotTotals = List<double>.filled(totalSlots, 0.0);
+    bool hasAnySale = false;
 
     for (final sale in widget.sales) {
       final rawDate = sale['date'];
@@ -85,28 +137,27 @@ class _RevenueGraphState extends State<RevenueGraph> {
 
       final saleDate = DateTime.tryParse(rawDate.toString());
       if (saleDate == null) continue;
+      if (saleDate.isBefore(today) || !saleDate.isBefore(tomorrow)) continue;
 
-      if (startDate != null && saleDate.isBefore(startDate)) continue;
-      if (endExclusive != null && !saleDate.isBefore(endExclusive)) continue;
-
-      parsedEntries.add((date: saleDate, total: _parseDouble(sale['total'])));
+      final int slotIndex = saleDate.hour ~/ hoursPerSlot;
+      if (slotIndex >= 0 && slotIndex < totalSlots) {
+        slotTotals[slotIndex] += _parseDouble(sale['total']);
+        hasAnySale = true;
+      }
     }
 
-    parsedEntries.sort((a, b) => a.date.compareTo(b.date));
+    if (!hasAnySale) {
+      _spots = const [];
+      _spotDates = const [];
+      return;
+    }
 
-    final List<FlSpot> spots = List<FlSpot>.generate(
-      parsedEntries.length,
-      (i) => FlSpot(i.toDouble(), parsedEntries[i].total),
+    _spots = List<FlSpot>.generate(
+      totalSlots,
+          (i) => FlSpot(i.toDouble(), slotTotals[i]),
       growable: false,
     );
-    final List<DateTime> spotDates = List<DateTime>.generate(
-      parsedEntries.length,
-      (i) => parsedEntries[i].date,
-      growable: false,
-    );
-
-    _spots = spots;
-    _spotDates = spotDates;
+    _spotDates = slotDates;
   }
 
   Widget _buildFilterChip(
