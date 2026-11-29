@@ -15,7 +15,6 @@ class RevenueGraph extends StatefulWidget {
 }
 
 class _RevenueGraphState extends State<RevenueGraph> {
-  static final DateFormat _timeFormat = DateFormat('hh:mm a');
   static final DateFormat _dayMonthFormat = DateFormat('dd MMM');
 
   GraphFilter _selectedFilter = GraphFilter.today;
@@ -263,9 +262,12 @@ class _RevenueGraphState extends State<RevenueGraph> {
   }
 
   String _getSpotLabel(DateTime date) {
-    return _selectedFilter == GraphFilter.today
-        ? _timeFormat.format(date)
-        : _dayMonthFormat.format(date);
+    if (_selectedFilter == GraphFilter.today) {
+      final String start = '${date.hour.toString().padLeft(2, '0')}:00';
+      final String end = '${(date.hour + 4).toString().padLeft(2, '0')}:00';
+      return '$start-$end';
+    }
+    return _dayMonthFormat.format(date);
   }
 
   @override
