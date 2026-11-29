@@ -46,18 +46,36 @@ class _SmartRestockAnalyticsPageState extends State<SmartRestockAnalyticsPage> {
   }
 
   void _showCrossSellingSummaryModal(
-    BuildContext context,
-    List<AssociationRule> rules,
-  ) {
+      BuildContext context,
+      List<AssociationRule> rules,
+      ) {
     if (rules.isEmpty) return;
 
     final double avgConfidence =
         rules.fold(0.0, (sum, r) => sum + r.confidence) / rules.length;
     final double avgLift =
         rules.fold(0.0, (sum, r) => sum + r.lift) / rules.length;
-    final List<AssociationRule> perfectMatches = rules
-        .where((r) => r.confidence >= 1.0)
-        .toList();
+
+    // Adaptive threshold: at least 50% confidence (or above the dataset's average)
+    // and lift >= 1.15 so strong combos adapt to the current dataset size.
+    final double strongConfThreshold = avgConfidence.clamp(0.50, 0.85);
+    const double strongLiftThreshold = 1.15;
+
+    final List<AssociationRule> strongMatches =
+    rules
+        .where(
+          (r) =>
+      r.confidence >= strongConfThreshold &&
+          r.lift >= strongLiftThreshold,
+    )
+        .toList()
+      ..sort((a, b) {
+        final confCompare = b.confidence.compareTo(a.confidence);
+        return confCompare != 0 ? confCompare : b.lift.compareTo(a.lift);
+      });
+
+    final String confThresholdLabel =
+        '${(strongConfThreshold * 100).toStringAsFixed(0)}%';
 
     showModalBottomSheet<void>(
       context: context,
@@ -113,8 +131,8 @@ class _SmartRestockAnalyticsPageState extends State<SmartRestockAnalyticsPage> {
                   _buildSummaryRow(
                     sheetCtx,
                     Icons.star_rounded,
-                    '100% Match Combos',
-                    '${perfectMatches.length} pairs found',
+                    'Strong Combos (≥ $confThresholdLabel)',
+                    '${strongMatches.length} pairs found',
                   ),
                   SizedBox(height: 1.5.h),
                   _buildSummaryRow(
@@ -132,7 +150,7 @@ class _SmartRestockAnalyticsPageState extends State<SmartRestockAnalyticsPage> {
                   ),
                   SizedBox(height: 2.5.h),
                   Text(
-                    'All 100% Match Pairs (${perfectMatches.length})',
+                    'Strong Match Pairs (${strongMatches.length})',
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 14.sp,
@@ -143,76 +161,77 @@ class _SmartRestockAnalyticsPageState extends State<SmartRestockAnalyticsPage> {
                   ),
                   SizedBox(height: 1.h),
                   Expanded(
-                    child: perfectMatches.isEmpty
+                    child: strongMatches.isEmpty
                         ? Center(
-                            child: Text(
-                              'No 100% confidence pairs available.',
-                              style: TextStyle(
-                                color: colorScheme.onSurfaceVariant,
-                                fontSize: 13.sp,
-                              ),
-                            ),
-                          )
+                      child: Text(
+                        'No pairs above $confThresholdLabel confidence and ${strongLiftThreshold.toStringAsFixed(2)} lift.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: colorScheme.onSurfaceVariant,
+                          fontSize: 13.sp,
+                        ),
+                      ),
+                    )
                         : ListView.builder(
-                            controller: scrollController,
-                            itemCount: perfectMatches.length,
-                            itemBuilder: (_, index) {
-                              final rule = perfectMatches[index];
-                              return Container(
-                                key: ValueKey('perfect_$index'),
-                                margin: EdgeInsets.only(bottom: 1.h),
-                                padding: EdgeInsets.all(3.w),
-                                decoration: BoxDecoration(
-                                  color: Colors.amber.withValues(
-                                    alpha: isDark ? 0.14 : 0.08,
-                                  ),
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(
-                                    color: isDark
-                                        ? Colors.amber.shade700
-                                        : Colors.amber.shade300,
-                                  ),
-                                ),
-                                child: Row(
+                      controller: scrollController,
+                      itemCount: strongMatches.length,
+                      itemBuilder: (_, index) {
+                        final rule = strongMatches[index];
+                        return Container(
+                          key: ValueKey('strong_$index'),
+                          margin: EdgeInsets.only(bottom: 1.h),
+                          padding: EdgeInsets.all(3.w),
+                          decoration: BoxDecoration(
+                            color: Colors.amber.withValues(
+                              alpha: isDark ? 0.14 : 0.08,
+                            ),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: isDark
+                                  ? Colors.amber.shade700
+                                  : Colors.amber.shade300,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.star_rounded,
+                                color: isDark
+                                    ? Colors.amber.shade400
+                                    : Colors.amber.shade800,
+                                size: 20.sp,
+                              ),
+                              SizedBox(width: 3.w),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment:
+                                  CrossAxisAlignment.start,
                                   children: [
-                                    Icon(
-                                      Icons.star_rounded,
-                                      color: isDark
-                                          ? Colors.amber.shade400
-                                          : Colors.amber.shade800,
-                                      size: 20.sp,
+                                    Text(
+                                      '${rule.antecedents.join(', ')} ➔ ${rule.consequents.join(', ')}',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 14.sp,
+                                        color: colorScheme.onSurface,
+                                      ),
                                     ),
-                                    SizedBox(width: 3.w),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            '${rule.antecedents.join(', ')} ➔ ${rule.consequents.join(', ')}',
-                                            style: TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 14.sp,
-                                              color: colorScheme.onSurface,
-                                            ),
-                                          ),
-                                          SizedBox(height: 0.3.h),
-                                          Text(
-                                            'Confidence: 100%  •  Lift: ${rule.lift.toStringAsFixed(2)}',
-                                            style: TextStyle(
-                                              color:
-                                                  colorScheme.onSurfaceVariant,
-                                              fontSize: 12.5.sp,
-                                            ),
-                                          ),
-                                        ],
+                                    SizedBox(height: 0.3.h),
+                                    Text(
+                                      'Confidence: ${(rule.confidence * 100).toStringAsFixed(1)}%  •  Lift: ${rule.lift.toStringAsFixed(2)}',
+                                      style: TextStyle(
+                                        color:
+                                        colorScheme.onSurfaceVariant,
+                                        fontSize: 12.5.sp,
                                       ),
                                     ),
                                   ],
                                 ),
-                              );
-                            },
+                              ),
+                            ],
                           ),
+                        );
+                      },
+                    ),
                   ),
                 ],
               ),
@@ -349,8 +368,7 @@ class _SmartRestockAnalyticsPageState extends State<SmartRestockAnalyticsPage> {
             final List<InventoryPrediction> filteredPredictions = data
                 .predictions
                 .where((item) {
-                  if (_selectedFilter == 'Needs Reorder')
-                    return item.needsReorder;
+                  if (_selectedFilter == 'Needs Reorder') return item.needsReorder;
                   if (_selectedFilter == 'Optimal') return !item.needsReorder;
                   return true;
                 })
