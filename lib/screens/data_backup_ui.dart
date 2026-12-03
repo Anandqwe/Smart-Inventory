@@ -218,6 +218,7 @@ class DataBackupUi {
 
                     if (success) {
                       AnalyticsSyncService.instance.markDirty();
+                      AnalyticsSyncService.instance.prefetchOnStartup();
                       _showRestartDialog(context);
                     }
                   },
