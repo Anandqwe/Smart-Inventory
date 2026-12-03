@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sizer/sizer.dart';
 
 import '../database/database_backup.dart';
+import '../services/analytics_sync_service.dart';
 
 class DataBackupUi {
   static Future<void> showBackupRestoreDialog(BuildContext context) async {
@@ -216,6 +217,7 @@ class DataBackupUi {
                     if (!context.mounted) return;
 
                     if (success) {
+                      AnalyticsSyncService.instance.markDirty();
                       _showRestartDialog(context);
                     }
                   },

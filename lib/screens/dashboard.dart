@@ -8,7 +8,6 @@ import 'package:sizer/sizer.dart';
 import 'package:smart_inventory/database/database_helper.dart';
 import 'package:smart_inventory/screens/setting_screen.dart';
 import 'package:smart_inventory/screens/smart_analytics_ui.dart';
-import 'package:smart_inventory/services/analytics_sync_service.dart';
 import 'package:smart_inventory/services/pdf_generate.dart';
 import 'package:smart_inventory/widgets/bargraph.dart';
 import 'package:smart_inventory/widgets/revenue_graph.dart';
@@ -678,7 +677,6 @@ class _DashboardPageState extends RefreshableState<DashboardPage>
                       setDialogState(() => isRefunding = true);
                       try {
                         await DBProvider.db.returnSale(sale);
-                        AnalyticsSyncService.instance.markDirty();
                         if (ctx.mounted) Navigator.pop(ctx);
                         if (!mounted) return;
 

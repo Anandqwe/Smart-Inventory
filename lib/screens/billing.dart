@@ -5,7 +5,6 @@ import 'package:smart_inventory/database/database_helper.dart';
 import 'package:smart_inventory/main.dart';
 import 'package:smart_inventory/services/qr_upi.dart';
 
-import '../services/analytics_sync_service.dart';
 
 // --- 1. BILLING MODULE ---
 class BillingPage extends StatefulWidget {
@@ -279,7 +278,6 @@ class BillingPageState extends RefreshableState<BillingPage>
     if (isPaid != true || !mounted) return;
 
     await DBProvider.db.completeSale(cartSnapshot);
-    AnalyticsSyncService.instance.markDirty(); // Mark analytics cache stale
     if (!mounted) return;
 
     setState(() {

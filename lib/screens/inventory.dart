@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sizer/sizer.dart';
 import 'package:smart_inventory/database/database_helper.dart';
 import 'package:smart_inventory/main.dart';
-import 'package:smart_inventory/services/analytics_sync_service.dart';
 
 // --- 2. INVENTORY MODULE ---
 class InventoryPage extends StatefulWidget {
@@ -127,7 +126,6 @@ class InventoryPageState extends RefreshableState<InventoryPage>
     setState(() => _refillingIds.add(id));
     try {
       await DBProvider.db.updateProduct(id, name, price, cost, stock + 5);
-      AnalyticsSyncService.instance.markDirty();
       await _loadData();
     } catch (e) {
       if (kDebugMode) {
@@ -196,7 +194,6 @@ class InventoryPageState extends RefreshableState<InventoryPage>
                       setDialogState(() => isDeleting = true);
                       try {
                         await DBProvider.db.deleteProduct(id);
-                        AnalyticsSyncService.instance.markDirty();
                         if (ctx.mounted) Navigator.pop(ctx);
                         await _loadData();
                         _showSnackBar(
@@ -420,7 +417,6 @@ class InventoryPageState extends RefreshableState<InventoryPage>
                             stock,
                           );
                         }
-                        AnalyticsSyncService.instance.markDirty();
                         if (dialogCtx.mounted) Navigator.pop(dialogCtx);
                         await _loadData();
                       } catch (e) {

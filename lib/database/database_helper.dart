@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart';
+import 'package:smart_inventory/services/analytics_sync_service.dart';
 import 'package:sqflite/sqflite.dart';
 
 abstract class RefreshableState<T extends StatefulWidget> extends State<T> {
@@ -69,11 +70,11 @@ class DBProvider {
   }
 
   Future<int> addProduct(
-    String name,
-    double price,
-    double cost,
-    int stock,
-  ) async {
+      String name,
+      double price,
+      double cost,
+      int stock,
+      ) async {
     final String trimmedName = name.trim();
     if (trimmedName.isEmpty) {
       throw ArgumentError('Product name cannot be empty.');
@@ -83,12 +84,14 @@ class DBProvider {
     }
 
     final dbClient = await database;
-    return dbClient.insert('products', {
+    final int id = await dbClient.insert('products', {
       'name': trimmedName,
       'price': price,
       'cost': cost,
       'stock': stock,
     });
+    AnalyticsSyncService.instance.markDirty();
+    return id;
   }
 
   Future<List<Map<String, dynamic>>> getProducts() async {
@@ -138,6 +141,7 @@ class DBProvider {
         'items': itemsJson,
       });
     });
+    AnalyticsSyncService.instance.markDirty();
   }
 
   Future<List<Map<String, dynamic>>> getSales({String? year}) async {
@@ -165,12 +169,12 @@ class DBProvider {
   }
 
   Future<int> updateProduct(
-    int id,
-    String name,
-    double price,
-    double cost,
-    int stock,
-  ) async {
+      int id,
+      String name,
+      double price,
+      double cost,
+      int stock,
+      ) async {
     final String trimmedName = name.trim();
     if (trimmedName.isEmpty) {
       throw ArgumentError('Product name cannot be empty.');
@@ -180,17 +184,29 @@ class DBProvider {
     }
 
     final dbClient = await database;
-    return dbClient.update(
+    final int count = await dbClient.update(
       'products',
       {'name': trimmedName, 'price': price, 'cost': cost, 'stock': stock},
       where: 'id = ?',
       whereArgs: [id],
     );
+    if (count > 0) {
+      AnalyticsSyncService.instance.markDirty();
+    }
+    return count;
   }
 
   Future<int> deleteProduct(int id) async {
     final dbClient = await database;
-    return dbClient.delete('products', where: 'id = ?', whereArgs: [id]);
+    final int count = await dbClient.delete(
+      'products',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    if (count > 0) {
+      AnalyticsSyncService.instance.markDirty();
+    }
+    return count;
   }
 
   Future<void> returnSale(Map<String, dynamic> sale) async {
@@ -223,6 +239,7 @@ class DBProvider {
 
       await txn.delete('sales', where: 'id = ?', whereArgs: [saleId]);
     });
+    AnalyticsSyncService.instance.markDirty();
   }
 
   static Future<void> closeDatabase() async {
