@@ -5,6 +5,8 @@ import 'package:smart_inventory/database/database_helper.dart';
 import 'package:smart_inventory/main.dart';
 import 'package:smart_inventory/services/qr_upi.dart';
 
+import '../services/analytics_sync_service.dart';
+
 // --- 1. BILLING MODULE ---
 class BillingPage extends StatefulWidget {
   const BillingPage({super.key});
@@ -273,42 +275,43 @@ class BillingPageState extends RefreshableState<BillingPage>
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
 
-      final bool? isPaid = await QrUpi.showUPIDialog(context, finalAmount);
-      if (isPaid != true || !mounted) return;
+    final bool? isPaid = await QrUpi.showUPIDialog(context, finalAmount);
+    if (isPaid != true || !mounted) return;
 
-      await DBProvider.db.completeSale(cartSnapshot);
-      if (!mounted) return;
+    await DBProvider.db.completeSale(cartSnapshot);
+    AnalyticsSyncService.instance.markDirty(); // Mark analytics cache stale
+    if (!mounted) return;
 
-      setState(() {
-        _cart = [];
-        _total = 0.0;
-        _itemCounters.clear();
-      });
+    setState(() {
+    _cart = [];
+    _total = 0.0;
+    _itemCounters.clear();
+    });
 
-      await _fetchProducts();
-      _showFloatingSnackBar(
-        'Sale Successfully Completed',
-        backgroundColor: Colors.green,
-        duration: const Duration(seconds: 2),
-        margin: const EdgeInsets.all(16),
-      );
+    await _fetchProducts();
+    _showFloatingSnackBar(
+    'Sale Successfully Completed',
+    backgroundColor: Colors.green,
+    duration: const Duration(seconds: 2),
+    margin: const EdgeInsets.all(16),
+    );
     } catch (e) {
-      if (kDebugMode) {
-        debugPrint('BillingPage: Failed to complete sale: $e');
-      }
-      await _fetchProducts();
-      _showFloatingSnackBar(
-        'Unable to complete sale. Please verify stock and try again.',
-        backgroundColor: Colors.red,
-        duration: const Duration(seconds: 2),
-        margin: const EdgeInsets.all(16),
-      );
+    if (kDebugMode) {
+    debugPrint('BillingPage: Failed to complete sale: $e');
+    }
+    await _fetchProducts();
+    _showFloatingSnackBar(
+    'Unable to complete sale. Please verify stock and try again.',
+    backgroundColor: Colors.red,
+    duration: const Duration(seconds: 2),
+    margin: const EdgeInsets.all(16),
+    );
     } finally {
-      if (mounted) {
-        setState(() {
-          _isProcessingSale = false;
-        });
-      }
+    if (mounted) {
+    setState(() {
+    _isProcessingSale = false;
+    });
+    }
     }
   }
 

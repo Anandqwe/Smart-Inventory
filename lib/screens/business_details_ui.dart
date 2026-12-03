@@ -250,7 +250,7 @@ class _BusinessDetailsDialogState extends State<_BusinessDetailsDialog> {
               _buildDialogField(
                 controller: _upiHolderNameController,
                 label: 'UPI ID Holder Name',
-                hint: 'e.g. Ram Achary',
+                hint: 'e.g. Your Name',
                 icon: Icons.person_outline_rounded,
                 validate: AppValidators.validateHolderName,
                 textInputAction: TextInputAction.done,

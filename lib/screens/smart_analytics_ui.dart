@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sizer/sizer.dart';
-import 'package:smart_inventory/database/database_sync.dart';
 import 'package:smart_inventory/services/smart_restock_model.dart';
+import '../services/analytics_sync_service.dart';
 
 class SmartRestockAnalyticsPage extends StatefulWidget {
   const SmartRestockAnalyticsPage({super.key});
@@ -22,16 +22,17 @@ class _SmartRestockAnalyticsPageState extends State<SmartRestockAnalyticsPage> {
     _analysisFuture = _fetchAnalysisData();
   }
 
-  Future<SmartRestockResponse?> _fetchAnalysisData() async {
-    final String? jsonString =
-        await DatabaseSyncService.uploadDatabaseToPython();
-    if (jsonString == null || jsonString.trim().isEmpty) return null;
-
-    return compute(SmartRestockResponse.parseFromJsonString, jsonString);
+  Future<SmartRestockResponse?> _fetchAnalysisData({
+    bool forceRefresh = false,
+  }) {
+    return AnalyticsSyncService.instance.getAnalytics(
+      forceRefresh: forceRefresh,
+    );
   }
 
+  /// Call this from Pull-to-Refresh (RefreshIndicator)
   Future<void> _reloadAnalysisData() async {
-    final future = _fetchAnalysisData();
+    final future = _fetchAnalysisData(forceRefresh: true);
     if (!mounted) return;
     setState(() {
       _analysisFuture = future;

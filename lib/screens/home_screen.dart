@@ -6,6 +6,7 @@ import 'package:smart_inventory/screens/billing.dart';
 import 'package:smart_inventory/screens/dashboard.dart';
 import 'package:smart_inventory/screens/inventory.dart';
 import 'package:smart_inventory/services/theme_provider.dart';
+import '../services/analytics_sync_service.dart';
 
 class SmartBillingApp extends StatelessWidget {
   const SmartBillingApp({super.key});
@@ -135,6 +136,11 @@ class HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _currentIndex = widget.initialIndex.clamp(0, _tabCount - 1);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Future.delayed(const Duration(seconds: 4), () {
+        AnalyticsSyncService.instance.prefetchOnStartup();
+      });
+    });
   }
 
   void _onDestinationSelected(int index) {

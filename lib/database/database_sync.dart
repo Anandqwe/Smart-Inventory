@@ -10,7 +10,7 @@ import 'database_helper.dart';
 
 class DatabaseSyncService {
   static const String _dbFileName = 'business.db';
-  static const Duration _defaultTimeout = Duration(seconds: 90);
+  static const Duration _defaultTimeout = Duration(seconds: 120);
 
   // Python backend URL injected via --dart-define=BACKEND_URL=...
   static const String backendUrl = String.fromEnvironment(
@@ -62,8 +62,10 @@ class DatabaseSyncService {
         return null;
       }
 
-      // 3. Flush WAL into business.db and copy to a temp snapshot before uploading
-      await DBProvider.closeDatabase();
+      // 3. Flush WAL into business.db without closing the active connection
+      final db = await DBProvider.db.database;
+      await db.rawQuery('PRAGMA wal_checkpoint(TRUNCATE)');
+
       final String tempPath = join(
         Directory.systemTemp.path,
         'upload_${DateTime.now().millisecondsSinceEpoch}_$_dbFileName',
