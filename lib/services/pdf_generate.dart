@@ -60,7 +60,7 @@ class PdfHelper {
     final String company =
         (prefs.getString('company_name') ?? '').trim().isNotEmpty
         ? prefs.getString('company_name')!.trim()
-        : 'Smart Billing';
+        : 'StockPulse';
     final String gstin = (prefs.getString('gstin_number') ?? '').trim();
 
     final List<Map<String, dynamic>> items = _parseItems(sale['items']);

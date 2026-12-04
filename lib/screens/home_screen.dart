@@ -94,7 +94,7 @@ class SmartBillingApp extends StatelessWidget {
       builder: (context, orientation, deviceType) {
         return MaterialApp(
           debugShowCheckedModeBanner: false,
-          title: 'Smart Billing System',
+          title: 'StockPulse',
           themeMode: themeMode,
           theme: _buildLightTheme(),
           darkTheme: _buildDarkTheme(),

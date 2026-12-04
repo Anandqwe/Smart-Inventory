@@ -175,7 +175,7 @@ class DatabaseBackupHelper {
 
       final params = ShareParams(
         files: [XFile(dbPath)],
-        text: 'Smart Inventory Database Backup',
+        text: 'StockPulse Database Backup',
         subject: 'Database Backup',
       );
 
