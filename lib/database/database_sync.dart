@@ -1,17 +1,18 @@
 import 'dart:async';
 import 'dart:io';
-
+import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart' as sqflite;
-
+import 'package:shared_preferences/shared_preferences.dart';
 import 'database_helper.dart';
 
 class DatabaseSyncService {
   static const String _dbFileName = 'business.db';
   static const Duration _defaultSendTimeout = Duration(seconds: 80);
   static const Duration _defaultReadTimeout = Duration(seconds: 15);
+  static const String _deviceIdKey = 'persistent_device_id';
 
   // Python backend URL injected via --dart-define=BACKEND_URL=...
   static const String backendUrl = String.fromEnvironment(
@@ -24,6 +25,19 @@ class DatabaseSyncService {
   static Future<String> getDatabasePath() async {
     final String databasesPath = await sqflite.getDatabasesPath();
     return join(databasesPath, _dbFileName);
+  }
+
+  static Future<String> _getOrCreateDeviceId() async {
+    final prefs = await SharedPreferences.getInstance();
+    String? id = prefs.getString(_deviceIdKey);
+    if (id == null || id.isEmpty) {
+      final rand = Random.secure();
+      id = List<int>.generate(16, (_) => rand.nextInt(256))
+          .map((b) => b.toRadixString(16).padLeft(2, '0'))
+          .join();
+      await prefs.setString(_deviceIdKey, id);
+    }
+    return id;
   }
 
   static Future<String?> uploadDatabaseToPython({
@@ -73,6 +87,7 @@ class DatabaseSyncService {
 
       // 4. Build multipart request
       final request = http.MultipartRequest('POST', uri);
+      request.headers['X-Device-ID'] = await _getOrCreateDeviceId();
       if (authToken != null && authToken.isNotEmpty) {
         request.headers[HttpHeaders.authorizationHeader] = 'Bearer $authToken';
       }
