@@ -224,8 +224,8 @@ class _ProfitBarChartState extends State<ProfitBarChart> {
         ),
         RepaintBoundary(
           child: Container(
-            height: 245,
-            padding: const EdgeInsets.fromLTRB(12, 20, 12, 12),
+            height: 280,
+            padding: const EdgeInsets.fromLTRB(12, 56, 12, 12),
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final int bucketCount = math.max(_buckets.length, 1);
@@ -258,7 +258,12 @@ class _ProfitBarChartState extends State<ProfitBarChart> {
                         barTouchData: BarTouchData(
                           touchTooltipData: BarTouchTooltipData(
                             fitInsideHorizontally: true,
-                            fitInsideVertically: true,
+                            fitInsideVertically: false,
+                            tooltipMargin: 44,
+                            tooltipPadding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
                             getTooltipColor: (group) => isDark
                                 ? const Color(0xFF333333)
                                 : Colors.grey.shade900,
@@ -276,7 +281,7 @@ class _ProfitBarChartState extends State<ProfitBarChart> {
                                 TextStyle(
                                   color: Colors.white,
                                   fontWeight: FontWeight.bold,
-                                  fontSize: 12.5.sp,
+                                  fontSize: 13.5.sp,
                                 ),
                               );
                             },
@@ -322,16 +327,7 @@ class _ProfitBarChartState extends State<ProfitBarChart> {
                             sideTitles: SideTitles(showTitles: false),
                           ),
                         ),
-                        gridData: FlGridData(
-                          show: true,
-                          drawVerticalLine: false,
-                          horizontalInterval: _maxYValue / 4,
-                          getDrawingHorizontalLine: (_) => FlLine(
-                            color: (isDark ? Colors.white : Colors.grey)
-                                .withValues(alpha: 0.1),
-                            strokeWidth: 1,
-                          ),
-                        ),
+                        gridData: const FlGridData(show: false),
                         borderData: FlBorderData(show: false),
                         barGroups: List.generate(_buckets.length, (index) {
                           final bucket = _buckets[index];

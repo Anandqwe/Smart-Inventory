@@ -171,8 +171,8 @@ class _RevenueGraphState extends State<RevenueGraph> {
         ),
         RepaintBoundary(
           child: Container(
-            height: 215,
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
+            height: 250,
+            padding: const EdgeInsets.fromLTRB(16, 56, 16, 12),
             child: !_hasAnySale || _spots.isEmpty
                 ? const Center(
                     child: Text(
@@ -225,7 +225,12 @@ class _RevenueGraphState extends State<RevenueGraph> {
                             },
                             touchTooltipData: LineTouchTooltipData(
                               fitInsideHorizontally: true,
-                              fitInsideVertically: true,
+                              fitInsideVertically: false,
+                              tooltipMargin: 44,
+                              tooltipPadding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 10,
+                              ),
                               getTooltipColor: (_) => isDark
                                   ? const Color(0xFF333333)
                                   : Colors.white,
@@ -243,23 +248,14 @@ class _RevenueGraphState extends State<RevenueGraph> {
                                           ? Colors.white
                                           : Colors.indigo,
                                       fontWeight: FontWeight.bold,
-                                      fontSize: 12.5.sp,
+                                      fontSize: 13.5.sp,
                                     ),
                                   );
                                 }).toList();
                               },
                             ),
                           ),
-                          gridData: FlGridData(
-                            show: true,
-                            drawVerticalLine: false,
-                            horizontalInterval: _maxYValue / 4,
-                            getDrawingHorizontalLine: (_) => FlLine(
-                              color: (isDark ? Colors.white : Colors.indigo)
-                                  .withValues(alpha: 0.08),
-                              strokeWidth: 1,
-                            ),
-                          ),
+                          gridData: const FlGridData(show: false),
                           titlesData: FlTitlesData(
                             show: true,
                             leftTitles: const AxisTitles(
