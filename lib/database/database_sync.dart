@@ -10,7 +10,8 @@ import 'database_helper.dart';
 
 class DatabaseSyncService {
   static const String _dbFileName = 'business.db';
-  static const Duration _defaultTimeout = Duration(seconds: 120);
+  static const Duration _defaultSendTimeout = Duration(seconds: 80);
+  static const Duration _defaultReadTimeout = Duration(seconds: 15);
 
   // Python backend URL injected via --dart-define=BACKEND_URL=...
   static const String backendUrl = String.fromEnvironment(
@@ -20,21 +21,21 @@ class DatabaseSyncService {
 
   static bool _isUploading = false;
 
-  /// Retrieves the absolute file path of the SQLite database.
   static Future<String> getDatabasePath() async {
     final String databasesPath = await sqflite.getDatabasesPath();
     return join(databasesPath, _dbFileName);
   }
 
-  /// Uploads a consistent snapshot of the local SQLite database to the Python backend.
   static Future<String?> uploadDatabaseToPython({
     String? authToken,
-    Duration timeout = _defaultTimeout,
+    Duration sendTimeout = _defaultSendTimeout,
+    Duration readTimeout = _defaultReadTimeout,
   }) async {
     if (_isUploading) return null;
     _isUploading = true;
 
     File? tempUploadFile;
+    final client = http.Client();
 
     try {
       // 1. Validate backend URL
@@ -47,11 +48,6 @@ class DatabaseSyncService {
       }
 
       if (!kDebugMode && uri.scheme != 'https') {
-        if (kDebugMode) {
-          debugPrint(
-            'DatabaseSyncService: Non-HTTPS BACKEND_URL blocked in release.',
-          );
-        }
         return null;
       }
 
@@ -59,6 +55,9 @@ class DatabaseSyncService {
       final String dbPath = await getDatabasePath();
       final File dbFile = File(dbPath);
       if (!await dbFile.exists()) {
+        if (kDebugMode) {
+          debugPrint('DatabaseSyncService: DB not found at $dbPath.');
+        }
         return null;
       }
 
@@ -86,10 +85,11 @@ class DatabaseSyncService {
         ),
       );
 
-      // 5. Send with timeout
-      final streamedResponse = await request.send().timeout(timeout);
-      final response = await http.Response.fromStream(streamedResponse)
-          .timeout(timeout);
+      // 5. Send with explicit client so timeout aborts the socket cleanly
+      final streamedResponse = await client.send(request).timeout(sendTimeout);
+      final response = await http.Response.fromStream(
+        streamedResponse,
+      ).timeout(readTimeout);
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         return response.body;
@@ -97,7 +97,7 @@ class DatabaseSyncService {
 
       if (kDebugMode) {
         debugPrint(
-          'DatabaseSyncService: Upload failed with HTTP ${response.statusCode}.',
+          'DatabaseSyncService: HTTP ${response.statusCode} -> ${response.body}',
         );
       }
       return null;
@@ -117,6 +117,7 @@ class DatabaseSyncService {
       }
       return null;
     } finally {
+      client.close();
       _isUploading = false;
       if (tempUploadFile != null) {
         try {

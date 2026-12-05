@@ -84,11 +84,27 @@ class DBProvider {
     }
 
     final dbClient = await database;
-    final int id = await dbClient.insert('products', {
-      'name': trimmedName,
-      'price': price,
-      'cost': cost,
-      'stock': stock,
+    final int id = await dbClient.transaction((txn) async {
+      final existing = await txn.query(
+        'products',
+        columns: ['id'],
+        where: 'LOWER(TRIM(name)) = ?',
+        whereArgs: [trimmedName.toLowerCase()],
+        limit: 1,
+      );
+
+      if (existing.isNotEmpty) {
+        throw ArgumentError(
+          'Product "$trimmedName" is already available in stock. Please update it instead.',
+        );
+      }
+
+      return await txn.insert('products', {
+        'name': trimmedName,
+        'price': price,
+        'cost': cost,
+        'stock': stock,
+      });
     });
     AnalyticsSyncService.instance.markDirty();
     return id;

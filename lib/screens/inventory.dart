@@ -233,9 +233,9 @@ class InventoryPageState extends RefreshableState<InventoryPage>
   }
 
   void _showProductDialog(
-    BuildContext context, {
-    Map<String, dynamic>? product,
-  }) {
+      BuildContext context, {
+        Map<String, dynamic>? product,
+      }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colorScheme = Theme.of(context).colorScheme;
     final bool isEditing = product != null;
@@ -257,13 +257,14 @@ class InventoryPageState extends RefreshableState<InventoryPage>
     }
 
     bool isSaving = false;
+    String? errorMessage;
 
     showDialog<void>(
       context: context,
       builder: (dialogCtx) => StatefulBuilder(
         builder: (modalCtx, setModalState) => AlertDialog(
           backgroundColor:
-              Theme.of(modalCtx).dialogTheme.backgroundColor ??
+          Theme.of(modalCtx).dialogTheme.backgroundColor ??
               colorScheme.surface,
           surfaceTintColor: Colors.transparent,
           shape: RoundedRectangleBorder(
@@ -358,6 +359,38 @@ class InventoryPageState extends RefreshableState<InventoryPage>
                       return null;
                     },
                   ),
+                  if (errorMessage != null) ...[
+                    SizedBox(height: 1.5.h),
+                    Container(
+                      width: double.infinity,
+                      padding: EdgeInsets.all(2.5.w),
+                      decoration: BoxDecoration(
+                        color: colorScheme.errorContainer,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.warning_amber_rounded,
+                            color: colorScheme.onErrorContainer,
+                            size: 18.sp,
+                          ),
+                          SizedBox(width: 2.w),
+                          Expanded(
+                            child: Text(
+                              errorMessage!,
+                              style: TextStyle(
+                                color: colorScheme.onErrorContainer,
+                                fontSize: 13.5.sp,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -387,68 +420,80 @@ class InventoryPageState extends RefreshableState<InventoryPage>
               onPressed: isSaving
                   ? null
                   : () async {
-                      if (!(formKey.currentState?.validate() ?? false)) return;
+                if (!(formKey.currentState?.validate() ?? false)) return;
 
-                      final String name = _nameController.text.trim();
-                      final double price = double.parse(
-                        _priceController.text.trim(),
-                      );
-                      final double cost =
-                          double.tryParse(_costController.text.trim()) ?? 0.0;
-                      final int stock =
-                          int.tryParse(_stockController.text.trim()) ?? 0;
+                final String name = _nameController.text.trim();
+                final double price = double.parse(
+                  _priceController.text.trim(),
+                );
+                final double cost =
+                    double.tryParse(_costController.text.trim()) ?? 0.0;
+                final int stock =
+                    int.tryParse(_stockController.text.trim()) ?? 0;
 
-                      setModalState(() => isSaving = true);
-                      try {
-                        if (isEditing) {
-                          final int id = (product['id'] as num).toInt();
-                          await DBProvider.db.updateProduct(
-                            id,
-                            name,
-                            price,
-                            cost,
-                            stock,
-                          );
-                        } else {
-                          await DBProvider.db.addProduct(
-                            name,
-                            price,
-                            cost,
-                            stock,
-                          );
-                        }
-                        if (dialogCtx.mounted) Navigator.pop(dialogCtx);
-                        await _loadData();
-                      } catch (e) {
-                        if (kDebugMode) {
-                          debugPrint('InventoryPage: Save product failed: $e');
-                        }
-                        if (modalCtx.mounted) {
-                          setModalState(() => isSaving = false);
-                        }
-                        _showSnackBar(
-                          'Failed to save product. Please check your inputs.',
-                          backgroundColor: Colors.red,
-                          textColor: Colors.white,
-                        );
-                      }
-                    },
+                setModalState(() {
+                  isSaving = true;
+                  errorMessage = null;
+                });
+                try {
+                  if (isEditing) {
+                    final int id = (product['id'] as num).toInt();
+                    await DBProvider.db.updateProduct(
+                      id,
+                      name,
+                      price,
+                      cost,
+                      stock,
+                    );
+                  } else {
+                    await DBProvider.db.addProduct(
+                      name,
+                      price,
+                      cost,
+                      stock,
+                    );
+                  }
+                  if (dialogCtx.mounted) Navigator.pop(dialogCtx);
+                  await _loadData();
+                } on ArgumentError catch (e) {
+                  final String message =
+                      e.message?.toString() ?? 'Invalid product details.';
+                  if (modalCtx.mounted) {
+                    setModalState(() {
+                      isSaving = false;
+                      errorMessage = message;
+                    });
+                  }
+                } catch (e) {
+                  if (kDebugMode) {
+                    debugPrint('InventoryPage: Save product failed: $e');
+                  }
+                  if (modalCtx.mounted) {
+                    setModalState(() => isSaving = false);
+                  }
+                  _showSnackBar(
+                    'Failed to save product. Please check your inputs.',
+                    backgroundColor: Colors.red,
+                    textColor: Colors.white,
+                  );
+                }
+              },
               child: isSaving
                   ? const SizedBox(
-                      height: 16,
-                      width: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
+                height: 16,
+                width: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              )
                   : const Text(
-                      'SAVE PRODUCT',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+                'SAVE PRODUCT',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ),
           ],
         ),
