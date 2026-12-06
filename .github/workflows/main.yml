@@ -34,7 +34,7 @@ jobs:
         run: flutter test
 
   build-release-apks:
-    if: github.event_name == 'workflow_dispatch'
+    needs: flutter-analyze
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
