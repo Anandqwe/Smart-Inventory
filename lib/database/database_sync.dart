@@ -10,8 +10,8 @@ import 'database_helper.dart';
 
 class DatabaseSyncService {
   static const String _dbFileName = 'business.db';
-  static const Duration _defaultSendTimeout = Duration(seconds: 80);
-  static const Duration _defaultReadTimeout = Duration(seconds: 15);
+  static const Duration _defaultSendTimeout = Duration(seconds: 120);
+  static const Duration _defaultReadTimeout = Duration(seconds: 20);
   static const String _deviceIdKey = 'persistent_device_id';
 
   // Python backend URL injected via --dart-define=BACKEND_URL=...
