@@ -94,10 +94,3 @@ jobs:
           name: release-apk-universal
           path: artifacts/universal/app-release.apk
           retention-days: 7
-
-      - name: Upload Android debug symbols
-        uses: actions/upload-artifact@v7
-        with:
-          name: android-debug-symbols
-          path: build/symbols/android/
-          retention-days: 7
