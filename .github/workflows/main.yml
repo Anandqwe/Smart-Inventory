@@ -55,6 +55,16 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Decode Android Keystore
+        run: |
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > android/app/release.jks
+          cat <<EOF > android/key.properties
+          storePassword=${{ secrets.KEYSTORE_PASSWORD }}
+          keyPassword=${{ secrets.KEY_PASSWORD }}
+          keyAlias=${{ secrets.KEY_ALIAS }}
+          storeFile=release.jks
+          EOF
+
       - name: Build split-ABI release APKs
         run: flutter build apk --release --split-per-abi --dart-define="BACKEND_URL=${{ secrets.BACKEND_URL }}" --dart-define="UPDATE_URL=${{ secrets.UPDATE_URL }}" --obfuscate --split-debug-info=build/symbols/android --extra-gen-snapshot-options=--strip
 
@@ -76,18 +86,18 @@ jobs:
         with:
           name: release-apks-split-per-abi
           path: artifacts/split-per-abi/*.apk
-          retention-days: 14
+          retention-days: 7
 
       - name: Upload universal release APK artifact
         uses: actions/upload-artifact@v7
         with:
           name: release-apk-universal
           path: artifacts/universal/app-release.apk
-          retention-days: 14
+          retention-days: 7
 
       - name: Upload Android debug symbols
         uses: actions/upload-artifact@v7
         with:
           name: android-debug-symbols
           path: build/symbols/android/
-          retention-days: 14
+          retention-days: 7
