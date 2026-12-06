@@ -336,7 +336,7 @@ class _SmartRestockAnalyticsPageState extends State<SmartRestockAnalyticsPage> {
                       ),
                       SizedBox(height: 2.h),
                       Text(
-                        'Unable to load analytics data',
+                        'Unable to load analytics data. Please try again in 60 seconds.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
