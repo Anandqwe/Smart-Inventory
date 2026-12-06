@@ -1,0 +1,93 @@
+name: Flutter Test & Release APKs(Smart Inventory)
+
+on:
+  push:
+    branches:
+      - main
+      - feat
+  pull_request:
+    branches:
+      - main
+      - feat
+  workflow_dispatch:
+
+jobs:
+  flutter-analyze:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Run static analysis
+        run: flutter analyze
+
+      - name: Run unit and widget tests
+        run: flutter test
+
+  build-release-apks:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build split-ABI release APKs
+        run: flutter build apk --release --split-per-abi --dart-define="BACKEND_URL=${{ secrets.BACKEND_URL }}" --dart-define="UPDATE_URL=${{ secrets.UPDATE_URL }}" --obfuscate --split-debug-info=build/symbols/android --extra-gen-snapshot-options=--strip
+
+      - name: Stage split-ABI APKs
+        run: |
+          mkdir -p artifacts/split-per-abi
+          cp build/app/outputs/flutter-apk/*-release.apk artifacts/split-per-abi/
+
+      - name: Build universal release APK
+        run: flutter build apk --release --dart-define="BACKEND_URL=${{ secrets.BACKEND_URL }}" --dart-define="UPDATE_URL=${{ secrets.UPDATE_URL }}" --obfuscate --split-debug-info=build/symbols/android --extra-gen-snapshot-options=--strip
+
+      - name: Stage universal release APK
+        run: |
+          mkdir -p artifacts/universal
+          cp build/app/outputs/flutter-apk/app-release.apk artifacts/universal/
+
+      - name: Upload split-ABI release APKs artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-apks-split-per-abi
+          path: artifacts/split-per-abi/*.apk
+          retention-days: 14
+
+      - name: Upload universal release APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-apk-universal
+          path: artifacts/universal/app-release.apk
+          retention-days: 14
+
+      - name: Upload Android debug symbols
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-debug-symbols
+          path: build/symbols/android/
+          retention-days: 14
