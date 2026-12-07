@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sizer/sizer.dart';
 import 'package:smart_inventory/database/database_helper.dart';
 import 'package:smart_inventory/main.dart';
+import 'package:smart_inventory/validator.dart';
 
 // --- 2. INVENTORY MODULE ---
 class InventoryPage extends StatefulWidget {
@@ -300,12 +301,7 @@ class InventoryPageState extends RefreshableState<InventoryPage>
                     Icons.label_outline,
                     enabled: !isSaving,
                     textCapitalization: TextCapitalization.words,
-                    validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return 'Enter product name';
-                      }
-                      return null;
-                    },
+                    validator: AppValidators.validateProductName,
                   ),
                   SizedBox(height: 1.5.h),
                   _buildTextField(

@@ -30,6 +30,16 @@ class AppValidators {
     if (value == null || value.trim().isEmpty) return "Holder Name cannot be empty!";
     return null;
   }
+  static String? validateProductName(String? value) {
+    final trimmed = value?.trim() ?? '';
+    if (trimmed.isEmpty) {
+      return 'Enter product name';
+    }
+    if (RegExp(r'^[0-9]').hasMatch(trimmed)) {
+      return 'Product name cannot start with a number';
+    }
+    return null;
+  }
   static String? validateUpiData(String? upiId) {
     // 1. Basic VPA Regex Validation
     final upiRegex = RegExp(r'^[\w.-]+@[\w.-]+$');
