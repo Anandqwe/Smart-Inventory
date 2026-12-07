@@ -164,7 +164,7 @@ class ChartAggregator {
 
     // Bar charts render two side-by-side rods per group, so keep group count <= ~16 on mobile.
     if (totalDays <= 14) return ChartGranularity.daily;
-    if (totalDays <= 90) return ChartGranularity.weekly;
+    if (totalDays <= 93) return ChartGranularity.weekly;
     if (totalDays <= 450) return ChartGranularity.monthly;
     if (totalDays <= 1460) return ChartGranularity.quarterly;
     return ChartGranularity.yearly;
